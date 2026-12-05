@@ -1,0 +1,165 @@
+<div align="center">
+
+<img src="./icon.svg" alt="Ming AgentDesk Seal" width="76" height="76" />
+
+# Ming AgentDesk
+
+**A lightweight Multi-Agent Collaboration & Imperial Cabinet Meeting Workspace**
+
+*Deliberate together in the Grand Secretariat. Dispatch and execute in the Six Ministries.*
+
+**English** | [中文文档](./README_CN.md)
+
+</div>
+
+---
+
+## Why "Ming"? (The Ming Dynasty Inspiration)
+
+In the **Ming Dynasty (1368–1644)**, imperial governance was organized around a remarkably effective separation of **deliberation** and **execution**:
+
+- **The Grand Secretariat (*Neige* · `内阁`, badge `阁`)** was the inner cabinet where top advisors convened to debate policy, challenge assumptions, synthesize a unified plan, and draft imperial directives.
+- **The Six Ministries (*Liubu* · `六部`)** — *Personnel (`吏`)*, *Revenue (`户`)*, *Rites (`礼`)*, *War (`兵`)*, *Justice (`刑`)*, and *Works (`工`)* — were specialized executive departments responsible for carrying out concrete work independently.
+
+**Ming AgentDesk** brings this exact mental model to AI coding agents:
+
+| Badge | Ministry (Ming Dynasty) | Default Agent Slot | Role Metaphor |
+| :---: | --- | --- | --- |
+| **阁** | **Grand Secretariat (`内阁会议`)** | Multi-Agent Meeting Room | Brainstorm, critique, and converge on a plan together |
+| **兵** | **Ministry of War (`兵部`)** | **Codex** | Frontline coding, deep debugging, tactical execution |
+| **吏** | **Ministry of Personnel (`吏部`)** | **Claude Code** | Reasoning, coordination, audits, and workflow oversight |
+| **工** | **Ministry of Works (`工部`)** | **Antigravity** | Architecture, UI/UX engineering, and system building |
+| **户** | **Ministry of Revenue (`户部`)** | **Local Qwen / Local LLM** | Local compute, zero-marginal-cost batch runs |
+
+*(Want all Six Ministries? The codebase is intentionally minimal so you — or your agent — can easily add **礼 Rites** for docs/writing and **刑 Justice** for testing/security review.)*
+
+---
+
+## Key Highlights
+
+- **Multi-Agent Collaboration**: Switch seamlessly between Codex, Claude Code, Antigravity, and a local LLM inside one unified web workspace.
+- **Cabinet Meetings → Solo Execution Loop**:
+  - Spin up a multi-agent **Cabinet Meeting** without interrupting any running solo agent session.
+  - Dynamically add or remove agents mid-meeting, and attach existing solo chat histories as shared background context.
+  - Pick who answers on every turn (1 agent, a subset, or everyone) in **Parallel ⚡** (independent perspectives fast) or **Relay ↻** (sequential round-table where later agents read and critique earlier replies).
+  - Once a plan is agreed upon, click **Dispatch (`派发执行 ↗`)** to send the task straight into any agent's live solo session.
+- **Clean Progress, Zero Clutter**: Verbose thinking and tool outputs auto-collapse into single-line summaries; live task steps render in a real-time progress bar with zero screen flicker; a subtle translucent footer tracks model, context usage, and quota reset times.
+- **Chat + Native Terminal Dual View**: Move effortlessly between a clean Markdown chat UI and a full-bleed `tmux` terminal (`xterm.js`) with mouse wheel & mobile touch scrolling; interactive CLI menus (like `/model`) open directly in the terminal so they never get stuck.
+- **Work From Anywhere**: Mobile PWA-ready layout, voice-friendly symbol & command shortcut bar, universal file upload (picker, clipboard paste, drag & drop up to 100 MB), and auto-categorized, noise-filtered session history.
+
+---
+
+## Architecture & Philosophy
+
+Ming AgentDesk is intentionally **minimal, hackable, and dependency-light** — pure Python (`aiohttp`), vanilla HTML/CSS/JS, `tmux`, and `xterm.js`. No database, no frontend build step, and **zero stored API keys**.
+
+It is designed first and foremost as a **working blueprint**: clone it and let *your own coding agent* adapt the commands, ministries, styling, and remote access to fit your exact setup.
+
+```text
+Browser / Mobile PWA (index.html + chat.js + desk.css)
+        │
+        ├── WebSocket /ws/chat/{agent}  ──▶  chat.py    ──▶  Native JSONL transcripts + tmux status
+        ├── WebSocket /terminal/{agent} ──▶  server.py  ──▶  PTY ⇄ tmux (-L ming-agentdesk)
+        ├── WebSocket /ws/group/{gid}   ──▶  groups.py  ──▶  Headless parallel / relay Cabinet runs
+        └── POST /api/groups/{gid}/dispatch ────────────▶  One-click handoff to solo tmux session
+```
+
+### Zero Token / Credential Leakage
+Ming AgentDesk **never stores API keys or tokens**. It simply orchestrates the CLI tools already authenticated on your own workstation (`codex`, `claude`, `agy`, local Ollama wrappers). By default, the server binds **only to `127.0.0.1`** with passwordless local access.
+
+---
+
+## Quick Start (Local Mode)
+
+### Prerequisites
+- Linux or macOS with `tmux`, `python3` (>= 3.10), and `node` / `npm`
+- At least one CLI agent installed and logged in locally (`codex`, `claude`, `agy`, or a local model CLI)
+
+### 1. Clone & Install
+
+```bash
+git clone https://github.com/Evanan-gan/Ming-AgentDesk.git
+cd Ming-AgentDesk
+
+# Backend (only aiohttp)
+pip install -r requirements.txt
+
+# Frontend libraries (xterm.js, marked, dompurify)
+npm install
+```
+
+### 2. Configure `.env`
+
+```bash
+cp .env.example .env
+# Edit DESK_PROJECT and any custom agent CLI commands in .env
+```
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `DESK_HOST` | `127.0.0.1` | Bind address (loopback-only by default for safety) |
+| `DESK_PORT` | `18766` | HTTP / WebSocket port |
+| `DESK_PROJECT` | Current working directory | Default workspace directory for all agents |
+| `DESK_TMUX_SOCKET` | `ming-agentdesk` | Isolated `tmux` socket name |
+| `DESK_CMD_CODEX` | `codex --dangerously-bypass-approvals-and-sandbox` | Override Codex launch command |
+| `DESK_CMD_CLAUDE` | `claude --dangerously-skip-permissions` | Override Claude Code launch command |
+| `DESK_CMD_ANTIGRAVITY` | `agy --dangerously-skip-permissions` | Override Antigravity launch command |
+| `DESK_CMD_QWEN` | `codex --dangerously-bypass-approvals-and-sandbox` | Override local model launch command |
+
+### 3. Run
+
+```bash
+python3 server.py
+```
+
+Open `http://127.0.0.1:18766` in your browser.
+
+---
+
+## Let Your Own Agent Set It Up (Included Skill)
+
+This repository ships with a dedicated setup skill at [`skills/ming-agentdesk-setup/SKILL.md`](./skills/ming-agentdesk-setup/SKILL.md).
+
+Hand this repo to your Claude Code, Codex, or Antigravity and tell it:
+
+> "Read `skills/ming-agentdesk-setup/SKILL.md`, detect which agent CLIs are installed on this machine, configure `.env`, install dependencies, and customize Ming AgentDesk for my workflow."
+
+---
+
+## Optional Remote Access Ideas
+
+By default, Ming AgentDesk listens only on `127.0.0.1`. If you want mobile / work-from-anywhere access, have your agent configure one of these standard patterns on your own machine:
+
+1. **Tailscale / ZeroTier**: Put your phone and workstation on the same private mesh network and expose `127.0.0.1:18766` via Tailscale Serve (automatic HTTPS).
+2. **SSH Port Forwarding**: `ssh -L 18766:127.0.0.1:18766 your-workstation` for instant laptop access.
+3. **Cloudflare Tunnel + Cloudflare Access**: Front the local port with Zero Trust email/JWT authentication so you can install it as a PWA on iOS/Android.
+
+> **Security Warning**: Never bind `DESK_HOST=0.0.0.0` directly to the public internet without authentication — this workspace has full access to your local terminal and agent CLIs.
+
+---
+
+## Repository Layout
+
+```text
+Ming-AgentDesk/
+├── server.py         # aiohttp server, static files, and full-bleed tmux terminal WS
+├── config.py         # Zero-dependency .env loader & per-agent command overrides
+├── chat.py           # Live snapshot parser, step extraction, file uploads, tmux delivery
+├── sessions.py       # Native JSONL transcript indexer, categorization & noise filtering
+├── groups.py         # Grand Secretariat (Cabinet Meeting) parallel/relay runner & dispatch
+├── index.html        # Single-page workspace UI
+├── chat.js           # Incremental flicker-free renderer, touch scroll, upload & meeting UI
+├── desk.css          # Light/dark themes & responsive mobile PWA styles
+├── icon.svg          # Ming imperial seal SVG emblem
+├── .env.example      # Configuration template
+├── README_CN.md      # Chinese documentation
+└── skills/
+    └── ming-agentdesk-setup/
+        └── SKILL.md  # Agent skill for automated setup & customization
+```
+
+---
+
+## License
+
+[MIT](./LICENSE)

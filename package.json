@@ -1,0 +1,12 @@
+{
+  "name": "ming-agentdesk",
+  "version": "1.0.0",
+  "description": "Ming AgentDesk — Multi-Agent Collaboration & Cabinet Meeting Workspace for Codex, Claude Code, Antigravity, and local LLMs.",
+  "private": true,
+  "dependencies": {
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/xterm": "^5.5.0",
+    "dompurify": "^3.2.4",
+    "marked": "^15.0.7"
+  }
+}

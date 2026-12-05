@@ -1,0 +1,165 @@
+"""Ming AgentDesk — Local-only Multi-Agent Collaboration & Cabinet Meeting Web Server."""
+import asyncio
+import fcntl
+import json
+import os
+import signal
+import struct
+import subprocess
+import termios
+
+from aiohttp import web, WSMsgType
+from chat import chat, chat_ws, overview, sessions_api, upload_api, TOOLS
+from config import HOST, PORT, PROJECT, ROOT, TMUX_SOCKET, same_origin
+from groups import (
+    group_detail_api,
+    group_dispatch_api,
+    group_send_api,
+    group_stop_api,
+    group_ws,
+    groups_list_api,
+)
+
+FILES = {
+    "/": "index.html",
+    "/manifest.webmanifest": "manifest.webmanifest",
+    "/icon.svg": "icon.svg",
+    "/xterm.js": "node_modules/@xterm/xterm/lib/xterm.js",
+    "/chat.js": "chat.js",
+    "/desk.css": "desk.css",
+    "/marked.js": "node_modules/marked/lib/marked.umd.js",
+    "/purify.js": "node_modules/dompurify/dist/purify.min.js",
+    "/fit.js": "node_modules/@xterm/addon-fit/lib/addon-fit.js",
+    "/xterm.css": "node_modules/@xterm/xterm/css/xterm.css",
+}
+
+
+async def asset(req):
+    headers = {"X-Frame-Options": "DENY"}
+    if req.path == "/manifest.webmanifest":
+        headers["Content-Type"] = "application/manifest+json; charset=utf-8"
+    elif req.path == "/icon.svg":
+        headers["Content-Type"] = "image/svg+xml"
+    elif req.path in ("/", "/chat.js", "/desk.css"):
+        headers["Cache-Control"] = "no-cache"
+    return web.FileResponse(ROOT / FILES[req.path], headers=headers)
+
+
+async def terminal(req):
+    name = req.match_info["name"]
+    if name not in TOOLS or not same_origin(req):
+        raise web.HTTPForbidden()
+    try:
+        init_cols = max(20, min(500, int(req.query.get("cols", "110"))))
+        init_rows = max(8, min(200, int(req.query.get("rows", "36"))))
+    except ValueError:
+        init_cols, init_rows = 110, 36
+    ws = web.WebSocketResponse(heartbeat=25, max_msg_size=65536)
+    await ws.prepare(req)
+
+    # Enable mouse/touch scroll and full-bleed viewport sizing (clearing any manual size lock)
+    for opt in (
+        ("set-option", "-g", "mouse", "on"),
+        ("set-option", "-g", "history-limit", "10000"),
+        ("set-option", "-g", "window-size", "latest"),
+        ("set-window-option", "-g", "aggressive-resize", "on"),
+        ("set-window-option", "-t", name + ":", "window-size", "latest"),
+        ("set-window-option", "-t", name + ":", "aggressive-resize", "on"),
+        ("resize-window", "-A", "-t", name + ":"),
+    ):
+        subprocess.run(
+            ["tmux", "-L", TMUX_SOCKET, *opt],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+    master, slave = os.openpty()
+    fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", init_rows, init_cols, 0, 0))
+    cmd = ["tmux", "-L", TMUX_SOCKET, "new-session", "-A", "-s", name, "-c", str(PROJECT), *TOOLS[name]]
+    proc = subprocess.Popen(
+        cmd,
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        start_new_session=True,
+        env={**os.environ, "TERM": "xterm-256color"},
+    )
+    os.close(slave)
+    loop = asyncio.get_running_loop()
+
+    async def output():
+        while True:
+            ready = loop.create_future()
+            loop.add_reader(master, lambda: None if ready.done() else ready.set_result(None))
+            try:
+                await ready
+                data = os.read(master, 32768)
+            except OSError:
+                break
+            finally:
+                loop.remove_reader(master)
+            if not data:
+                break
+            await ws.send_bytes(data)
+        await ws.close()
+
+    pump = asyncio.create_task(output())
+    try:
+        async for msg in ws:
+            if msg.type != WSMsgType.TEXT:
+                break
+            packet = json.loads(msg.data)
+            if "size" in packet:
+                cols, rows = [max(20, min(500, int(n))) for n in packet["size"]]
+                fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+            elif isinstance(packet.get("input"), str):
+                await asyncio.to_thread(os.write, master, packet["input"].encode())
+    finally:
+        pump.cancel()
+        await asyncio.gather(pump, return_exceptions=True)
+        os.close(master)
+        if proc.poll() is None:
+            proc.send_signal(signal.SIGHUP)
+        await asyncio.to_thread(proc.wait)
+        try:
+            chk = subprocess.run(
+                ["tmux", "-L", TMUX_SOCKET, "list-clients", "-t", name],
+                capture_output=True,
+                text=True,
+            )
+            if chk.returncode == 0 and not chk.stdout.strip():
+                subprocess.run(
+                    ["tmux", "-L", TMUX_SOCKET, "resize-window", "-t", name + ":", "-x", "110", "-y", "36"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+        except Exception:
+            pass
+    return ws
+
+
+app = web.Application(client_max_size=120 * 1024 * 1024)
+for path in FILES:
+    app.router.add_get(path, asset)
+app.router.add_get("/api/overview", overview)
+app.router.add_get("/api/sessions/{name}", sessions_api)
+app.router.add_post("/api/sessions/{name}", sessions_api)
+app.router.add_post("/api/upload", upload_api)
+app.router.add_get("/api/groups", groups_list_api)
+app.router.add_post("/api/groups", groups_list_api)
+app.router.add_get("/api/groups/{gid}", group_detail_api)
+app.router.add_post("/api/groups/{gid}", group_detail_api)
+app.router.add_patch("/api/groups/{gid}", group_detail_api)
+app.router.add_delete("/api/groups/{gid}", group_detail_api)
+app.router.add_post("/api/groups/{gid}/send", group_send_api)
+app.router.add_post("/api/groups/{gid}/stop", group_stop_api)
+app.router.add_post("/api/groups/{gid}/dispatch", group_dispatch_api)
+app.router.add_get("/ws/group/{gid}", group_ws)
+app.router.add_get("/chat/{name}", chat)
+app.router.add_post("/chat/{name}", chat)
+app.router.add_get("/ws/chat/{name}", chat_ws)
+app.router.add_get("/terminal/{name}", terminal)
+
+if __name__ == "__main__":
+    print(f"Ming AgentDesk listening on http://{HOST}:{PORT} (workspace: {PROJECT})")
+    web.run_app(app, host=HOST, port=PORT, shutdown_timeout=2)

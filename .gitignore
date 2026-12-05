@@ -1,0 +1,17 @@
+# Runtime state & private user data
+.env
+.active_sessions.json
+.session_catalog.json
+.quota_*.json
+groups/
+uploads/
+*.mobileconfig
+.backup*/
+
+# Dependencies & caches
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
