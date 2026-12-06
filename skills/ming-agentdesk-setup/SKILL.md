@@ -31,6 +31,8 @@ Check what is already installed on the host:
    - `DESK_PORT=18766` (or user-chosen free port)
    - `DESK_PROJECT=/absolute/path/to/user/workspace`
    - Optional `DESK_CMD_CODEX`, `DESK_CMD_CLAUDE`, `DESK_CMD_ANTIGRAVITY`, `DESK_CMD_QWEN`
+   - Optional `DESK_GPU_NODES` (JSON array of local/SSH GPU servers for the on-demand GPU monitor; defaults to local machine GPU)
+   - Optional `DESK_PUBLIC_URL` and `DESK_VAPID_SUBJECT` (when exposing via HTTPS for remote Web Push)
 3. Start and verify:
    - Run `python3 server.py` (or create a user-level `systemd` service / macOS `launchd` plist if the user wants it persistent in the background).
    - Verify `http://127.0.0.1:<DESK_PORT>` responds with HTTP 200.
@@ -40,5 +42,7 @@ Check what is already installed on the host:
 If the user asks to personalize the workspace:
 - **Brand name / Logo**: Edit `index.html`, `manifest.webmanifest`, and replace `icon.svg`.
 - **Agent roles & avatars**: Edit `AGENT_META` in `chat.py` and `AGENTS` in `chat.js` (default uses Ming Six Ministries single-character badges: `兵` / `吏` / `工` / `户`, plus `阁` for Cabinet Meetings).
+- **GPU monitor nodes**: Configure `DESK_GPU_NODES` in `.env` using `~/.ssh/config` aliases (Linux or Windows hosts with `nvidia-smi`). The monitor only polls while the modal is open and stops immediately on close.
+- **Native Web Push**: Uses standard RFC 8291/8292 Web Push (`webpush.py` + `sw.js`). Works on `http://localhost` / `http://127.0.0.1` for Desktop Chrome, and on HTTPS (e.g., Tailscale Serve or Cloudflare Tunnel) for iOS 16.4+ Safari after "Add to Home Screen".
 - **Remote access**: NEVER bind `0.0.0.0` directly to the public internet without strong authentication. Recommend Tailscale Serve, SSH local port forwarding, or Cloudflare Tunnel + Access JWT middleware.
-- **Privacy**: Keep `.env`, `.active_sessions.json`, `.session_catalog.json`, `.quota_*.json`, `groups/`, and `uploads/` git-ignored at all times.
+- **Privacy**: Keep `.env`, `.active_sessions.json`, `.session_catalog.json`, `.quota_*.json`, `.notify_config.json`, `.vapid_keys.json`, `.push_subscriptions.json`, `groups/`, and `uploads/` git-ignored at all times.

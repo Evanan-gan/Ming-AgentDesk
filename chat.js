@@ -2547,6 +2547,541 @@ if ($('#groupAddCtxBtn')) {
   };
 }
 
+/* ================= On-Demand Live GPU Monitor (GPUs Top) ================= */
+let gpuWs = null;
+let gpuModalOpen = false;
+
+function closeGpuWs() {
+  if (gpuWs) {
+    gpuWs.onopen = null;
+    gpuWs.onmessage = null;
+    gpuWs.onerror = null;
+    gpuWs.onclose = null;
+    try { gpuWs.close(); } catch (_) {}
+    gpuWs = null;
+  }
+}
+
+function gpuLevelClass(pct) {
+  if (pct >= 80) return 'high';
+  if (pct >= 35) return 'mid';
+  return 'low';
+}
+
+function fmtGiB(mib) {
+  return `${(Number(mib || 0) / 1024).toFixed(1)}G`;
+}
+
+function renderGpuSnapshot(data) {
+  const sumEl = $('#gpuSummary');
+  const bodyEl = $('#gpuBody');
+  const timeEl = $('#gpuUpdateTime');
+  const dotEl = $('#gpuLiveDot');
+  if (!bodyEl) return;
+
+  if (dotEl) dotEl.className = 'gpu-live-dot live';
+  if (timeEl && data?.ts) {
+    const d = new Date(data.ts * 1000);
+    timeEl.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+  }
+  if (sumEl) {
+    sumEl.innerHTML = `
+      <span class="gpu-sum-pill">在线 <b>${data.total_gpus || 0}</b> 张卡</span>
+      <span class="gpu-sum-pill ok">空闲 <b>${data.free_gpus || 0}</b> 张</span>
+      <span class="gpu-sum-pill mine">我的任务 <b>${data.mine_procs || 0}</b></span>`;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const node of data.nodes || []) {
+    const card = document.createElement('section');
+    card.className = 'gpu-node-card' + (node.online ? '' : ' offline');
+    const hdr = document.createElement('div');
+    hdr.className = 'gpu-node-head';
+    hdr.innerHTML = `
+      <div class="gpu-node-name">
+        <span class="mini-dot ${node.online ? 'online' : 'alert'}"></span>
+        <span></span>
+        <span class="gpu-node-desc"></span>
+      </div>
+      <span class="gpu-node-status"></span>`;
+    hdr.querySelector('.gpu-node-name span:nth-child(2)').textContent = node.label || node.id;
+    hdr.querySelector('.gpu-node-desc').textContent = node.desc || '';
+    hdr.querySelector('.gpu-node-status').textContent = node.online ? `${node.gpus.length} GPU` : (node.error || '离线');
+    card.append(hdr);
+
+    if (node.online && node.gpus?.length) {
+      const list = document.createElement('div');
+      list.className = 'gpu-list';
+      for (const g of node.gpus) {
+        const util = Math.max(0, Math.min(100, Number(g.util ?? 0)));
+        const memPct = Math.max(0, Math.min(100, Math.round((g.mem_used / Math.max(1, g.mem_total)) * 100)));
+        const tempCls = (g.temp || 0) >= 85 ? 'hot' : (g.temp || 0) >= 70 ? 'warm' : 'cool';
+        const pwrText = g.power_draw != null && g.power_limit != null
+          ? `${Math.round(g.power_draw)}/${Math.round(g.power_limit)}W`
+          : '';
+
+        const row = document.createElement('div');
+        row.className = 'gpu-row';
+        row.innerHTML = `
+          <div class="gpu-row-top">
+            <span class="gpu-idx">GPU ${g.index}</span>
+            <span class="gpu-model"></span>
+            <span class="gpu-metrics">
+              <span class="gpu-temp ${tempCls}">${g.temp != null ? g.temp + '°C' : '—'}</span>
+              ${pwrText ? `<span class="gpu-pwr">${pwrText}</span>` : ''}
+            </span>
+          </div>
+          <div class="gpu-bars">
+            <div class="gpu-bar-item">
+              <span class="gpu-bar-lbl">算力</span>
+              <div class="gpu-bar-track"><div class="gpu-bar-fill ${gpuLevelClass(util)}" style="width:${util}%"></div></div>
+              <span class="gpu-bar-val">${util}%</span>
+            </div>
+            <div class="gpu-bar-item">
+              <span class="gpu-bar-lbl">显存</span>
+              <div class="gpu-bar-track"><div class="gpu-bar-fill ${gpuLevelClass(memPct)}" style="width:${memPct}%"></div></div>
+              <span class="gpu-bar-val">${fmtGiB(g.mem_used)} / ${fmtGiB(g.mem_total)}</span>
+            </div>
+          </div>`;
+        row.querySelector('.gpu-model').textContent = g.name || 'GPU';
+
+        const procsWrap = document.createElement('div');
+        procsWrap.className = 'gpu-procs';
+        if (g.procs?.length) {
+          for (const p of g.procs) {
+            const tag = document.createElement('span');
+            tag.className = 'gpu-proc-tag' + (p.mine ? ' mine' : '');
+            const memTxt = p.mem > 0 ? ` ${fmtGiB(p.mem)}` : '';
+            tag.textContent = `${p.user === 'win' ? p.cmd : `${p.user} · ${p.cmd}`}${memTxt}`;
+            procsWrap.append(tag);
+          }
+        } else {
+          const idle = document.createElement('span');
+          idle.className = 'gpu-proc-tag idle';
+          idle.textContent = '空闲';
+          procsWrap.append(idle);
+        }
+        row.append(procsWrap);
+        list.append(row);
+      }
+      card.append(list);
+    }
+    frag.append(card);
+  }
+  const prevScroll = bodyEl.scrollTop;
+  bodyEl.replaceChildren(frag);
+  bodyEl.scrollTop = prevScroll;
+}
+
+function connectGpuWs() {
+  closeGpuWs();
+  if (!gpuModalOpen) return;
+  const dotEl = $('#gpuLiveDot');
+  const timeEl = $('#gpuUpdateTime');
+  if (dotEl) dotEl.className = 'gpu-live-dot';
+  if (timeEl) timeEl.textContent = '采集中…';
+
+  const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  const ws = new WebSocket(`${proto}${location.host}/ws/gpu`);
+  gpuWs = ws;
+  ws.onmessage = e => {
+    if (gpuWs !== ws || !gpuModalOpen) return;
+    try {
+      const pkt = JSON.parse(e.data);
+      if (pkt.type === 'gpu' && pkt.data) renderGpuSnapshot(pkt.data);
+    } catch (_) {}
+  };
+  ws.onclose = () => {
+    if (gpuWs === ws) {
+      gpuWs = null;
+      if (dotEl) dotEl.className = 'gpu-live-dot';
+      if (gpuModalOpen && document.visibilityState === 'visible') {
+        if (timeEl) timeEl.textContent = '重连中…';
+        setTimeout(() => { if (gpuModalOpen && !gpuWs) connectGpuWs(); }, 2000);
+      }
+    }
+  };
+}
+
+function openGpuMonitor() {
+  const modal = $('#gpuModal');
+  if (!modal) return;
+  gpuModalOpen = true;
+  modal.hidden = false;
+  connectGpuWs();
+}
+
+function closeGpuMonitor() {
+  const modal = $('#gpuModal');
+  gpuModalOpen = false;
+  if (modal) modal.hidden = true;
+  closeGpuWs();
+}
+
+if ($('#gpuBtn')) $('#gpuBtn').onclick = openGpuMonitor;
+if ($('#gpuCloseBtn')) $('#gpuCloseBtn').onclick = closeGpuMonitor;
+if ($('#gpuDoneBtn')) $('#gpuDoneBtn').onclick = closeGpuMonitor;
+if ($('#gpuRefreshBtn')) {
+  $('#gpuRefreshBtn').onclick = () => {
+    if (gpuWs?.readyState === 1) {
+      gpuWs.send(JSON.stringify({ type: 'refresh' }));
+      if ($('#gpuUpdateTime')) $('#gpuUpdateTime').textContent = '刷新中…';
+    } else if (gpuModalOpen) {
+      connectGpuWs();
+    }
+  };
+}
+if ($('#gpuModal')) {
+  $('#gpuModal').onclick = e => {
+    if (e.target === $('#gpuModal')) closeGpuMonitor();
+  };
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && gpuModalOpen) closeGpuMonitor();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    if (gpuWs) closeGpuWs();
+  } else if (gpuModalOpen && !gpuWs) {
+    connectGpuWs();
+  }
+});
+
+/* ================= Native Web Push + Notification Switch & Presence Tracker ================= */
+const clientId = 'c_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+let notifyMeta = { enabled: false, channel: 'webpush', has_target: false, push_count: 0, push_devices: [], only_when_away: true, min_busy_sec: 20 };
+let swRegistration = null;
+
+const NOTIFY_HINTS = {
+  webpush: { label: '', placeholder: '', hint: '' },
+  bark: {
+    label: 'Bark 推送地址（或 Key）',
+    placeholder: 'https://api.day.app/你的Key/',
+    hint: 'iPhone 安装 Bark 后复制主页链接粘贴即可。',
+  },
+  pushplus: {
+    label: 'PushPlus Token',
+    placeholder: '32 位 Token',
+    hint: 'pushplus.plus 微信扫码获取 Token。',
+  },
+  serverchan: {
+    label: 'Server酱 SendKey',
+    placeholder: 'SCTxxxxxxxxxxxxxxxx',
+    hint: 'sct.ftqq.com 获取 SendKey。',
+  },
+  wecom: {
+    label: '企业微信机器人 Webhook URL',
+    placeholder: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=...',
+    hint: '在企业微信内部群添加群机器人后复制 Webhook 地址。',
+  },
+};
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; ++i) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function detectDeviceLabel() {
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isMac = /Macintosh/i.test(ua);
+  const isWin = /Windows/i.test(ua);
+  const isAndroid = /Android/i.test(ua);
+  const browser = /Edg\//i.test(ua) ? 'Edge'
+    : /Chrome|CriOS/i.test(ua) ? 'Chrome'
+    : /Safari/i.test(ua) ? 'Safari'
+    : /Firefox/i.test(ua) ? 'Firefox' : 'Browser';
+  const os = isIOS ? 'iPhone' : isAndroid ? 'Android' : isMac ? 'Mac' : isWin ? 'Windows' : 'Linux';
+  const pwa = (window.navigator.standalone || matchMedia('(display-mode: standalone)').matches) ? ' PWA' : '';
+  return `${os} · ${browser}${pwa}`;
+}
+
+function isIosNonStandalone() {
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const standalone = Boolean(window.navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+  return isIOS && !standalone;
+}
+
+async function ensureServiceWorker() {
+  if (!('serviceWorker' in navigator)) return null;
+  if (swRegistration) return swRegistration;
+  try {
+    swRegistration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    await navigator.serviceWorker.ready;
+    return swRegistration;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function getCurrentPushSub() {
+  const reg = await ensureServiceWorker();
+  if (!reg?.pushManager) return null;
+  try {
+    return await reg.pushManager.getSubscription();
+  } catch (_) {
+    return null;
+  }
+}
+
+async function refreshWebPushUi() {
+  const btn = $('#webpushActionBtn');
+  const subHint = $('#webpushSubHint');
+  const iosGuide = $('#webpushIosGuide');
+  const devBox = $('#webpushDevices');
+  if (!btn) return;
+
+  const devs = notifyMeta.push_devices || [];
+  if (devBox) {
+    if (devs.length) {
+      devBox.textContent = `已订阅设备 (${devs.length})：` + devs.map(d => d.label).join('、');
+      devBox.hidden = false;
+    } else {
+      devBox.textContent = '当前尚未订阅任何浏览器设备';
+      devBox.hidden = false;
+    }
+  }
+
+  if (isIosNonStandalone()) {
+    if (iosGuide) iosGuide.hidden = false;
+    btn.disabled = true;
+    btn.textContent = '请先添加到主屏幕';
+    btn.className = 'tiny-btn';
+    return;
+  }
+  if (iosGuide) iosGuide.hidden = true;
+
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    btn.disabled = true;
+    btn.textContent = '当前浏览器不支持';
+    btn.className = 'tiny-btn';
+    return;
+  }
+
+  if (Notification.permission === 'denied') {
+    btn.disabled = true;
+    btn.textContent = '通知权限已被拦截';
+    btn.className = 'tiny-btn';
+    if (subHint) subHint.textContent = '请在浏览器地址栏锁图标或系统通知设置中允许本网站通知后刷新。';
+    return;
+  }
+
+  const sub = await getCurrentPushSub();
+  btn.disabled = false;
+  if (sub) {
+    btn.textContent = '取消本机订阅';
+    btn.className = 'tiny-btn';
+    if (subHint) subHint.textContent = '✓ 本机已订阅原生系统推送（Chrome / iPhone 锁屏均有效）';
+  } else {
+    btn.textContent = '开启本机通知';
+    btn.className = 'tiny-btn primary';
+    if (subHint) subHint.textContent = '零第三方、零实名，点右侧按钮即可接收本机系统弹窗通知';
+  }
+}
+
+async function toggleLocalWebPush() {
+  const btn = $('#webpushActionBtn');
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    const existing = await getCurrentPushSub();
+    if (existing) {
+      const ep = existing.endpoint;
+      await existing.unsubscribe().catch(() => {});
+      const res = await apiJson('/api/push/unsubscribe', { endpoint: ep });
+      notifyMeta = res;
+      updateNotifyBellVisual();
+      await refreshWebPushUi();
+      showToast('已取消本机浏览器推送', 2200);
+      return;
+    }
+
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      showToast('未获得浏览器通知权限，请允许后重试', 3200);
+      await refreshWebPushUi();
+      return;
+    }
+    const reg = await ensureServiceWorker();
+    if (!reg?.pushManager) throw Error('Service Worker 未就绪，请刷新重试');
+
+    let pubKey = notifyMeta.vapid_public_key;
+    if (!pubKey) {
+      const v = await apiJson('/api/push/vapid');
+      pubKey = v.public_key;
+    }
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(pubKey),
+    });
+    const res = await apiJson('/api/push/subscribe', {
+      subscription: sub.toJSON(),
+      label: detectDeviceLabel(),
+    });
+    notifyMeta = res;
+    if ($('#notifyEnabled')) $('#notifyEnabled').checked = Boolean(res.enabled);
+    updateNotifyBellVisual();
+    await refreshWebPushUi();
+    updateNotifyStateBanner();
+    showToast('本机原生通知已开启！点「发送测试」试试看', 2800);
+  } catch (e) {
+    showToast(e.message || '开启通知失败', 4000);
+    await refreshWebPushUi();
+  }
+}
+
+function updateNotifyChannelUi() {
+  const ch = $('#notifyChannel')?.value || 'webpush';
+  const wrap = $('#notifyTargetWrap');
+  if (wrap) wrap.hidden = ch === 'webpush';
+  if (ch === 'webpush') return;
+  const info = NOTIFY_HINTS[ch] || NOTIFY_HINTS.bark;
+  if ($('#notifyTargetLabel')) $('#notifyTargetLabel').textContent = info.label;
+  if ($('#notifyTargetHint')) $('#notifyTargetHint').textContent = info.hint;
+  const inp = $('#notifyTarget');
+  if (inp) {
+    inp.placeholder = (notifyMeta.has_target && notifyMeta.channel === ch)
+      ? `已保存：${notifyMeta.target_masked}（留空则保持不变）`
+      : info.placeholder;
+  }
+}
+
+function updateNotifyStateBanner() {
+  const bar = $('#notifyStateBar');
+  if (!bar) return;
+  const hasAny = (notifyMeta.push_count || 0) > 0 || (notifyMeta.channel !== 'webpush' && notifyMeta.has_target);
+  const stateTxt = !hasAny
+    ? '点击下方「开启本机通知」即可在本机（Chrome / iPhone 主屏幕）收到弹窗'
+    : notifyMeta.enabled
+      ? (notifyMeta.only_when_away
+          ? '已开启 · 当前你在网页前台（暂不打扰），切到后台/锁屏后自动推送'
+          : '已开启 · 任何状态均推送')
+      : '已关闭 · 不会发送推送';
+  bar.textContent = stateTxt;
+}
+
+function sendPresence(visible) {
+  const payload = JSON.stringify({ client_id: clientId, visible: Boolean(visible) });
+  try {
+    fetch('/api/presence', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: payload,
+      keepalive: true,
+    }).catch(() => {});
+  } catch (_) {}
+}
+
+function syncPresence() {
+  const active = document.visibilityState === 'visible' && document.hasFocus();
+  sendPresence(active);
+}
+
+function updateNotifyBellVisual() {
+  const btn = $('#notifyBtn');
+  const dot = $('#notifyBadgeDot');
+  if (!btn || !dot) return;
+  const hasAny = (notifyMeta.push_count || 0) > 0 || (notifyMeta.channel !== 'webpush' && notifyMeta.has_target);
+  const active = Boolean(notifyMeta.enabled && hasAny);
+  btn.classList.toggle('active', active);
+  dot.hidden = !active;
+  btn.title = active
+    ? '离席消息推送已开启（你在网页前台时不打扰，离开后自动推送）'
+    : '消息推送未开启（点击设置）';
+}
+
+async function refreshNotifyMeta() {
+  try {
+    const res = await apiJson('/api/notify');
+    if (res) {
+      notifyMeta = res;
+      updateNotifyBellVisual();
+    }
+  } catch (_) {}
+}
+
+async function openNotifyModal() {
+  const modal = $('#notifyModal');
+  if (!modal) return;
+  modal.hidden = false;
+  $('#notifyStateBar').textContent = '读取状态中…';
+  await refreshNotifyMeta();
+  $('#notifyEnabled').checked = Boolean(notifyMeta.enabled);
+  $('#notifyAwayOnly').checked = notifyMeta.only_when_away !== false;
+  $('#notifyMinSec').value = String(notifyMeta.min_busy_sec ?? 20);
+  if ($('#notifyChannel')) $('#notifyChannel').value = notifyMeta.channel || 'webpush';
+  if ($('#notifyTarget')) $('#notifyTarget').value = '';
+  updateNotifyChannelUi();
+  updateNotifyStateBanner();
+  await refreshWebPushUi();
+}
+
+if ($('#notifyBtn')) $('#notifyBtn').onclick = openNotifyModal;
+if ($('#notifyChannel')) $('#notifyChannel').onchange = updateNotifyChannelUi;
+if ($('#webpushActionBtn')) $('#webpushActionBtn').onclick = toggleLocalWebPush;
+
+if ($('#notifySaveBtn')) {
+  $('#notifySaveBtn').onclick = async () => {
+    const enabled = $('#notifyEnabled').checked;
+    const channel = $('#notifyChannel')?.value || 'webpush';
+    const only_when_away = $('#notifyAwayOnly').checked;
+    const min_busy_sec = Math.max(0, Math.min(600, Number($('#notifyMinSec').value || 20)));
+    const targetVal = ($('#notifyTarget')?.value || '').trim();
+    const payload = { action: 'save', enabled, channel, only_when_away, min_busy_sec };
+    if (targetVal) payload.target = targetVal;
+    try {
+      const res = await apiJson('/api/notify', payload);
+      notifyMeta = res;
+      updateNotifyBellVisual();
+      $('#notifyModal').hidden = true;
+      showToast(res.enabled ? '消息推送已开启（离开网页时生效）' : '消息推送已关闭', 2400);
+    } catch (e) {
+      showToast(e.message || '保存失败', 3500);
+    }
+  };
+}
+
+if ($('#notifyTestBtn')) {
+  $('#notifyTestBtn').onclick = async () => {
+    const btn = $('#notifyTestBtn');
+    const channel = $('#notifyChannel')?.value || 'webpush';
+    const targetVal = ($('#notifyTarget')?.value || '').trim();
+    btn.disabled = true;
+    btn.textContent = '发送中…';
+    try {
+      const res = await fetch('/api/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'test', channel, target: targetVal }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw Error(data.message || '发送失败');
+      await refreshNotifyMeta();
+      await refreshWebPushUi();
+      showToast(data.message || '测试通知已发出！', 3200);
+    } catch (e) {
+      showToast(e.message || '测试发送失败', 4000);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '发送测试';
+    }
+  };
+}
+
+window.addEventListener('focus', syncPresence);
+window.addEventListener('blur', () => sendPresence(false));
+document.addEventListener('visibilitychange', syncPresence);
+window.addEventListener('pagehide', () => sendPresence(false));
+syncPresence();
+setInterval(() => { if (document.visibilityState === 'visible' && document.hasFocus()) sendPresence(true); }, 15000);
+ensureServiceWorker();
+refreshNotifyMeta();
+
 /* Boot */
 Promise.all([loadScript('/marked.js'), loadScript('/purify.js')])
   .then(() => {

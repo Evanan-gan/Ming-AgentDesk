@@ -3,6 +3,9 @@
 .active_sessions.json
 .session_catalog.json
 .quota_*.json
+.notify_config.json
+.vapid_keys.json
+.push_subscriptions.json
 groups/
 uploads/
 *.mobileconfig

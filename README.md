@@ -45,23 +45,27 @@ In the **Ming Dynasty (1368–1644)**, imperial governance was organized around 
   - Once a plan is agreed upon, click **Dispatch (`派发执行 ↗`)** to send the task straight into any agent's live solo session.
 - **Clean Progress, Zero Clutter**: Verbose thinking and tool outputs auto-collapse into single-line summaries; live task steps render in a real-time progress bar with zero screen flicker; a subtle translucent footer tracks model, context usage, and quota reset times.
 - **Chat + Native Terminal Dual View**: Move effortlessly between a clean Markdown chat UI and a full-bleed `tmux` terminal (`xterm.js`) with mouse wheel & mobile touch scrolling; interactive CLI menus (like `/model`) open directly in the terminal so they never get stuck.
+- **On-Demand Live GPU Monitor (`GPUs Top`)**: Click the topbar microchip icon to watch real-time GPU utilization, VRAM, temperature, power draw, and per-user running processes across your local machine or multiple Linux/Windows SSH GPU servers. Strictly lifecycle-bound to the modal — **zero background polling when closed**.
+- **Presence-Aware Native Web Push**: Built-in pure-Python RFC 8291 (`aes128gcm`) + RFC 8292 (`VAPID ES256`) push notifications for **Desktop Chrome/Edge/Firefox** and **iOS 16.4+ Safari Home Screen PWA** — zero third-party push accounts or KYC required. Automatically suppresses notifications while you are actively viewing the page, and alerts you when away/locked for long tasks, Cabinet Meeting completions, or permission prompts (with optional Bark, WeCom, PushPlus, and Server酱 channels).
 - **Work From Anywhere**: Mobile PWA-ready layout, voice-friendly symbol & command shortcut bar, universal file upload (picker, clipboard paste, drag & drop up to 100 MB), and auto-categorized, noise-filtered session history.
 
 ---
 
 ## Architecture & Philosophy
 
-Ming AgentDesk is intentionally **minimal, hackable, and dependency-light** — pure Python (`aiohttp`), vanilla HTML/CSS/JS, `tmux`, and `xterm.js`. No database, no frontend build step, and **zero stored API keys**.
+Ming AgentDesk is intentionally **minimal, hackable, and dependency-light** — pure Python (`aiohttp` + `cryptography`), vanilla HTML/CSS/JS, `tmux`, and `xterm.js`. No database, no frontend build step, and **zero stored API keys**.
 
 It is designed first and foremost as a **working blueprint**: clone it and let *your own coding agent* adapt the commands, ministries, styling, and remote access to fit your exact setup.
 
 ```text
-Browser / Mobile PWA (index.html + chat.js + desk.css)
+Browser / Mobile PWA (index.html + chat.js + desk.css + sw.js)
         │
-        ├── WebSocket /ws/chat/{agent}  ──▶  chat.py    ──▶  Native JSONL transcripts + tmux status
-        ├── WebSocket /terminal/{agent} ──▶  server.py  ──▶  PTY ⇄ tmux (-L ming-agentdesk)
-        ├── WebSocket /ws/group/{gid}   ──▶  groups.py  ──▶  Headless parallel / relay Cabinet runs
-        └── POST /api/groups/{gid}/dispatch ────────────▶  One-click handoff to solo tmux session
+        ├── WebSocket /ws/chat/{agent}  ──▶  chat.py        ──▶  Native JSONL transcripts + tmux status
+        ├── WebSocket /terminal/{agent} ──▶  server.py      ──▶  PTY ⇄ tmux (-L ming-agentdesk)
+        ├── WebSocket /ws/group/{gid}   ──▶  groups.py      ──▶  Headless parallel / relay Cabinet runs
+        ├── WebSocket /ws/gpu           ──▶  gpu_monitor.py ──▶  On-demand local / SSH nvidia-smi probes
+        ├── /api/push/* & /api/presence ──▶  notify.py      ──▶  Presence-aware RFC 8291/8292 Web Push
+        └── POST /api/groups/{gid}/dispatch ────────────────▶  One-click handoff to solo tmux session
 ```
 
 ### Zero Token / Credential Leakage
@@ -81,7 +85,7 @@ Ming AgentDesk **never stores API keys or tokens**. It simply orchestrates the C
 git clone https://github.com/Evanan-gan/Ming-AgentDesk.git
 cd Ming-AgentDesk
 
-# Backend (only aiohttp)
+# Backend (aiohttp + cryptography for native Web Push)
 pip install -r requirements.txt
 
 # Frontend libraries (xterm.js, marked, dompurify)
@@ -105,6 +109,9 @@ cp .env.example .env
 | `DESK_CMD_CLAUDE` | `claude --dangerously-skip-permissions` | Override Claude Code launch command |
 | `DESK_CMD_ANTIGRAVITY` | `agy --dangerously-skip-permissions` | Override Antigravity launch command |
 | `DESK_CMD_QWEN` | `codex --dangerously-bypass-approvals-and-sandbox` | Override local model launch command |
+| `DESK_GPU_NODES` | Local machine GPU | Optional JSON array of local & SSH (`~/.ssh/config`) Linux/Windows GPU nodes for the on-demand GPU monitor |
+| `DESK_PUBLIC_URL` | `http://<host>:<port>` | Optional public HTTPS URL used in push notification click-through links |
+| `DESK_VAPID_SUBJECT` | `mailto:admin@localhost` | Optional VAPID contact URI (`mailto:` or `https://`) for RFC 8292 Web Push |
 
 ### 3. Run
 
@@ -142,13 +149,17 @@ By default, Ming AgentDesk listens only on `127.0.0.1`. If you want mobile / wor
 
 ```text
 Ming-AgentDesk/
-├── server.py         # aiohttp server, static files, and full-bleed tmux terminal WS
-├── config.py         # Zero-dependency .env loader & per-agent command overrides
+├── server.py         # aiohttp server, static files, Web Push & full-bleed tmux terminal WS
+├── config.py         # Zero-dependency .env loader, GPU node & per-agent command overrides
 ├── chat.py           # Live snapshot parser, step extraction, file uploads, tmux delivery
 ├── sessions.py       # Native JSONL transcript indexer, categorization & noise filtering
 ├── groups.py         # Grand Secretariat (Cabinet Meeting) parallel/relay runner & dispatch
+├── gpu_monitor.py    # On-demand multi-node Linux/Windows GPU monitor (/ws/gpu, zero idle load)
+├── notify.py         # Presence-aware notification engine (foreground suppression + multi-channel)
+├── webpush.py        # Pure-cryptography RFC 8291 (aes128gcm) + RFC 8292 (VAPID) Web Push sender
+├── sw.js             # Service Worker for Desktop Chrome & iOS 16.4+ Safari PWA notifications
 ├── index.html        # Single-page workspace UI
-├── chat.js           # Incremental flicker-free renderer, touch scroll, upload & meeting UI
+├── chat.js           # Incremental flicker-free renderer, GPU modal, Web Push & meeting UI
 ├── desk.css          # Light/dark themes & responsive mobile PWA styles
 ├── icon.svg          # Ming imperial seal SVG emblem
 ├── .env.example      # Configuration template

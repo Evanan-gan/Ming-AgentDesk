@@ -406,6 +406,20 @@ async def _execute_round(gid, targets, mode):
                 await invoke_one(ag, list(round_replies))
         else:
             await asyncio.gather(*(invoke_one(ag, None) for ag in targets), return_exceptions=False)
+        if round_replies:
+            try:
+                from notify import notify_group_round_done
+                latest_g = _load_group(gid) or {}
+                asyncio.create_task(
+                    notify_group_round_done(
+                        latest_g.get("title") or "内阁会议",
+                        targets,
+                        mode,
+                        list(round_replies),
+                    )
+                )
+            except Exception:
+                pass
     except asyncio.CancelledError:
         for ag, st in slot["run"].items():
             if st.get("status") in ("queued", "running"):

@@ -34,6 +34,48 @@ TMUX_SOCKET = os.environ.get("DESK_TMUX_SOCKET", "ming-agentdesk").strip() or "m
 _proj_env = os.environ.get("DESK_PROJECT", "").strip()
 PROJECT = Path(_proj_env).expanduser().resolve() if _proj_env else Path.cwd().resolve()
 
+PUBLIC_URL = os.environ.get("DESK_PUBLIC_URL", "").strip() or f"http://{HOST}:{PORT}"
+VAPID_SUBJECT = os.environ.get("DESK_VAPID_SUBJECT", "").strip() or "mailto:admin@localhost"
+
+DEFAULT_GPU_NODES = [
+    {"id": "local", "label": "Local Machine", "os": "linux", "desc": "Local GPU", "local": True},
+]
+
+
+def _load_gpu_nodes():
+    raw = os.environ.get("DESK_GPU_NODES", "").strip()
+    if not raw:
+        return list(DEFAULT_GPU_NODES)
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list) and parsed:
+            cleaned = []
+            for item in parsed:
+                if not isinstance(item, dict):
+                    continue
+                nid = str(item.get("id") or "").strip()
+                if not nid:
+                    continue
+                node = {
+                    "id": nid,
+                    "label": str(item.get("label") or nid).strip(),
+                    "os": "windows" if str(item.get("os", "linux")).lower() == "windows" else "linux",
+                    "desc": str(item.get("desc") or "").strip(),
+                }
+                if item.get("local") or nid == "local":
+                    node["local"] = True
+                if item.get("host"):
+                    node["host"] = str(item["host"]).strip()
+                cleaned.append(node)
+            if cleaned:
+                return cleaned
+    except Exception:
+        pass
+    return list(DEFAULT_GPU_NODES)
+
+
+GPU_NODES = _load_gpu_nodes()
+
 DEFAULT_AGENT_COMMANDS = {
     "codex": ["codex", "--dangerously-bypass-approvals-and-sandbox"],
     "claude": ["claude", "--dangerously-skip-permissions"],

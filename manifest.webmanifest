@@ -1,7 +1,9 @@
 {
   "name": "Ming AgentDesk",
   "short_name": "AgentDesk",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0b0d12",
   "theme_color": "#0b0d12",

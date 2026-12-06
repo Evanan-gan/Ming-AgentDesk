@@ -19,10 +19,20 @@ from groups import (
     group_ws,
     groups_list_api,
 )
+from gpu_monitor import gpu_ws
+from notify import (
+    notify_api,
+    presence_api,
+    push_subscribe_api,
+    push_unsubscribe_api,
+    push_vapid_api,
+    watcher_loop,
+)
 
 FILES = {
     "/": "index.html",
     "/manifest.webmanifest": "manifest.webmanifest",
+    "/sw.js": "sw.js",
     "/icon.svg": "icon.svg",
     "/xterm.js": "node_modules/@xterm/xterm/lib/xterm.js",
     "/chat.js": "chat.js",
@@ -38,6 +48,10 @@ async def asset(req):
     headers = {"X-Frame-Options": "DENY"}
     if req.path == "/manifest.webmanifest":
         headers["Content-Type"] = "application/manifest+json; charset=utf-8"
+    elif req.path == "/sw.js":
+        headers["Content-Type"] = "application/javascript; charset=utf-8"
+        headers["Cache-Control"] = "no-cache"
+        headers["Service-Worker-Allowed"] = "/"
     elif req.path == "/icon.svg":
         headers["Content-Type"] = "image/svg+xml"
     elif req.path in ("/", "/chat.js", "/desk.css"):
@@ -155,10 +169,32 @@ app.router.add_post("/api/groups/{gid}/send", group_send_api)
 app.router.add_post("/api/groups/{gid}/stop", group_stop_api)
 app.router.add_post("/api/groups/{gid}/dispatch", group_dispatch_api)
 app.router.add_get("/ws/group/{gid}", group_ws)
+app.router.add_get("/ws/gpu", gpu_ws)
+app.router.add_get("/api/notify", notify_api)
+app.router.add_post("/api/notify", notify_api)
+app.router.add_post("/api/presence", presence_api)
+app.router.add_get("/api/push/vapid", push_vapid_api)
+app.router.add_post("/api/push/subscribe", push_subscribe_api)
+app.router.add_post("/api/push/unsubscribe", push_unsubscribe_api)
 app.router.add_get("/chat/{name}", chat)
 app.router.add_post("/chat/{name}", chat)
 app.router.add_get("/ws/chat/{name}", chat_ws)
 app.router.add_get("/terminal/{name}", terminal)
+
+
+async def _start_bg(application):
+    application["notify_watcher"] = asyncio.create_task(watcher_loop())
+
+
+async def _stop_bg(application):
+    task = application.get("notify_watcher")
+    if task:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+app.on_startup.append(_start_bg)
+app.on_cleanup.append(_stop_bg)
 
 if __name__ == "__main__":
     print(f"Ming AgentDesk listening on http://{HOST}:{PORT} (workspace: {PROJECT})")

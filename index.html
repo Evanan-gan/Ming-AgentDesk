@@ -13,7 +13,7 @@
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="apple-touch-icon" href="/icon.svg">
   <link rel="stylesheet" href="/xterm.css">
-  <link rel="stylesheet" href="/desk.css?v=1">
+  <link rel="stylesheet" href="/desk.css?v=2">
 </head>
 <body>
   <div class="app-shell">
@@ -98,6 +98,20 @@
         </div>
 
         <div class="topbar-right">
+          <button id="notifyBtn" class="icon-btn notify-top-btn" type="button" aria-label="消息推送通知设置" title="离席消息推送开关与设置">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span id="notifyBadgeDot" class="notify-dot" hidden></span>
+          </button>
+          <button id="gpuBtn" class="icon-btn" type="button" aria-label="查看 GPU 使用情况" title="GPU 实时监控（打开才运行，关闭即停）">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="6" width="12" height="12" rx="2.5"/>
+              <rect x="9.5" y="9.5" width="5" height="5" rx="0.8"/>
+              <path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>
+            </svg>
+          </button>
           <button id="historyBtn" class="icon-btn mobile-only" type="button" aria-label="历史聊天记录" title="历史聊天记录">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
@@ -302,6 +316,106 @@
     </div>
   </div>
 
-  <script src="/chat.js?v=1"></script>
+  <!-- On-Demand Live GPU Monitor Modal -->
+  <div id="gpuModal" class="desk-modal" hidden role="dialog" aria-modal="true" aria-label="GPU 实时监控">
+    <div class="desk-modal-card gpu-modal-card">
+      <div class="desk-modal-head">
+        <div class="gpu-modal-title">
+          <span id="gpuLiveDot" class="gpu-live-dot" aria-hidden="true"></span>
+          <h3>GPU 监控</h3>
+          <span id="gpuUpdateTime" class="gpu-time-tag">连接中…</span>
+        </div>
+        <div class="gpu-head-actions">
+          <button type="button" id="gpuRefreshBtn" class="tiny-btn" title="立即刷新">↻ 刷新</button>
+          <button type="button" id="gpuCloseBtn" class="icon-btn" aria-label="关闭并停止监控">✕</button>
+        </div>
+      </div>
+      <div id="gpuSummary" class="gpu-summary">正在连接节点采集 GPU 状态…</div>
+      <div id="gpuBody" class="desk-modal-body gpu-body">
+        <div class="empty-state"><div class="spinner"></div><p>正在采集节点 GPU 信息…</p></div>
+      </div>
+      <div class="desk-modal-foot gpu-foot">
+        <span class="gpu-foot-note">仅打开弹窗时每 3 秒刷新 · 关闭后后台立即停止</span>
+        <button type="button" id="gpuDoneBtn" class="tiny-btn primary">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Native Web Push & Notification Settings Modal -->
+  <div id="notifyModal" class="desk-modal" hidden role="dialog" aria-modal="true" aria-label="消息推送设置">
+    <div class="desk-modal-card notify-modal-card">
+      <div class="desk-modal-head">
+        <h3>消息推送通知</h3>
+        <button type="button" class="icon-btn" data-close-modal="notifyModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="desk-modal-body">
+        <div id="notifyStateBar" class="notify-state-bar">读取状态中…</div>
+
+        <div class="webpush-box">
+          <div class="webpush-head">
+            <div>
+              <div class="notify-row-title">浏览器 / 手机原生通知（推荐）</div>
+              <div id="webpushSubHint" class="notify-row-sub">零第三方、零实名，支持 Chrome 与 iPhone 主屏幕 PWA 锁屏弹窗</div>
+            </div>
+            <button type="button" id="webpushActionBtn" class="tiny-btn primary">开启本机通知</button>
+          </div>
+          <div id="webpushIosGuide" class="webpush-guide" hidden>
+            iPhone Safari 需先点底部「分享 → 添加到主屏幕」，再从桌面图标打开「Ming AgentDesk」后点击「开启本机通知」。
+          </div>
+          <div id="webpushDevices" class="webpush-devices"></div>
+        </div>
+
+        <label class="notify-switch-row">
+          <div>
+            <div class="notify-row-title">总开关：开启离席推送</div>
+            <div class="notify-row-sub">长任务完成、内阁议事结束、或需要你拍板确认时推送</div>
+          </div>
+          <input id="notifyEnabled" type="checkbox" class="notify-toggle">
+        </label>
+        <label class="notify-switch-row">
+          <div>
+            <div class="notify-row-title">我在网页前台时不打扰</div>
+            <div class="notify-row-sub">网页处于前台聚焦时自动静默；切到后台 / 锁屏 / 离开后才推送</div>
+          </div>
+          <input id="notifyAwayOnly" type="checkbox" class="notify-toggle" checked>
+        </label>
+        <div class="notify-field">
+          <label class="dm-label" for="notifyMinSec">普通回复仅在任务耗时超过（秒）时推送</label>
+          <input id="notifyMinSec" class="notify-input notify-num" type="number" min="0" max="600" value="20">
+          <div class="notify-hint">需要你确认权限或选选项时会无视时长立即推送；设为 20 秒可过滤日常短回复。</div>
+        </div>
+
+        <details class="notify-extra">
+          <summary>可选：同时附加 Bark / 第三方通道</summary>
+          <div class="notify-extra-body">
+            <div class="notify-field">
+              <label class="dm-label" for="notifyChannel">附加通道</label>
+              <select id="notifyChannel" class="notify-input">
+                <option value="webpush">仅使用浏览器原生通知（默认）</option>
+                <option value="bark">同时推送到 Bark（iPhone）</option>
+                <option value="pushplus">同时推送到 PushPlus</option>
+                <option value="serverchan">同时推送到 Server酱</option>
+                <option value="wecom">同时推送到企业微信机器人</option>
+              </select>
+            </div>
+            <div id="notifyTargetWrap" class="notify-field" hidden>
+              <label class="dm-label" id="notifyTargetLabel" for="notifyTarget">Token / 推送地址</label>
+              <input id="notifyTarget" class="notify-input" type="password" autocomplete="off" placeholder="粘贴你的 Token 或 URL…">
+              <div id="notifyTargetHint" class="notify-hint"></div>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div class="desk-modal-foot notify-foot">
+        <button type="button" id="notifyTestBtn" class="tiny-btn">发送测试</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="tiny-btn" data-close-modal="notifyModal">取消</button>
+          <button type="button" id="notifySaveBtn" class="tiny-btn primary">保存设置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/chat.js?v=2"></script>
 </body>
 </html>

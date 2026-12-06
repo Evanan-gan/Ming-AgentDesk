@@ -1065,6 +1065,19 @@ async def chat(req):
                 or re.search(r"[\x00-\x08\x0b-\x1f\x7f]", msg)
             ):
                 raise web.HTTPBadRequest(text="请输入不超过 24000 字的文本。")
+            # Auto-revive tmux session if it exited while JSONL was still displayed
+            has_rc, _, _ = await tmux("has-session", "-t", "=" + name)
+            if has_rc:
+                sid = ACTIVE_SESSION_IDS.get(name)
+                try:
+                    cmd = resume_command(name, sid) if sid else TOOLS[name]
+                except ValueError:
+                    cmd = TOOLS[name]
+                rc_new, _, _ = await tmux(
+                    "new-session", "-d", "-x", "110", "-y", "36", "-s", name, "-c", str(PROJECT), *cmd
+                )
+                if not rc_new:
+                    await asyncio.sleep(1.5)
             buf = "desk-" + uuid.uuid4().hex
             rc, _, _ = await tmux("load-buffer", "-b", buf, "-", data=msg.encode())
             if not rc:
