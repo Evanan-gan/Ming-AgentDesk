@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: "Ming AgentDesk: A Lightweight Multi-Agent Collaboration & Cabinet Meeting Workspace"
+message: "If you use Ming AgentDesk in your research workflow, derivatives, or technical write-ups, please cite it using the metadata below."
+type: software
+authors:
+  - alias: "Evanan-gan"
+repository-code: "https://github.com/Evanan-gan/Ming-AgentDesk"
+url: "https://github.com/Evanan-gan/Ming-AgentDesk"
+license: MIT
+version: "0.1.0"
+date-released: "2026-12-06"
+keywords:
+  - multi-agent
+  - ai-agents
+  - claude-code
+  - codex
+  - tmux
+  - pwa
+  - web-push
+  - gpu-monitor

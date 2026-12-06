@@ -61,6 +61,33 @@ python3 server.py
 
 ---
 
+## 工程设计取舍
+
+- **「议事」与「执行」物理隔离**：内阁会议采用无头只读子进程并发或接力讨论，绝不打断正在跑的单聊任务；方案收敛后再一键派发至目标 Agent 的 `tmux` 单聊落地。
+- **零 API Key 存储 + 本机回环优先**：不托管任何模型密钥，完全复用本机已登录的官方 CLI，默认只监听 `127.0.0.1` 确保安全边界清晰。
+- **零第三方、带前台静默感知的原生推送**：用 ~200 行纯 Python 实现标准 RFC 8291/8292 Web Push，结合网页前台焦点心跳，实现“人在页面不打扰、锁屏离席即刻推”。
+- **严格按需的 GPU 监控**：多机 `nvidia-smi` 采集与 `/ws/gpu` 弹窗生命周期强绑定，关窗即刻终止进程，平时零轮询、零 SSH 占用。
+
+---
+
+## 引用与署名
+
+本项目基于 **MIT License** 开源，欢迎自由使用、Fork 与定制。如果你在科研工作流、技术博客或二次开发中使用了 Ming AgentDesk 或借鉴了其中的设计思路，欢迎保留项目出处链接或点亮 Star 支持。
+
+可直接点击 GitHub 仓库右侧的 **「Cite this repository」** 按钮（由 [`CITATION.cff`](./CITATION.cff) 驱动），或使用以下 BibTeX 引用：
+
+```bibtex
+@software{ming_agentdesk_2026,
+  author  = {Evanan-gan},
+  title   = {Ming AgentDesk: A Lightweight Multi-Agent Collaboration \& Cabinet Meeting Workspace},
+  year    = {2026},
+  version = {0.1.0},
+  url     = {https://github.com/Evanan-gan/Ming-AgentDesk}
+}
+```
+
+---
+
 ## License
 
 [MIT](./LICENSE)

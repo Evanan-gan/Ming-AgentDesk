@@ -163,11 +163,39 @@ Ming-AgentDesk/
 ├── chat.js           # Incremental flicker-free renderer, GPU modal, Web Push & meeting UI
 ├── desk.css          # Light/dark themes & responsive mobile PWA styles
 ├── icon.svg          # Ming imperial seal SVG emblem
+├── CITATION.cff      # Machine-readable citation metadata (GitHub "Cite this repository")
 ├── .env.example      # Configuration template
 ├── README_CN.md      # Chinese documentation
 └── skills/
     └── ming-agentdesk-setup/
         └── SKILL.md  # Agent skill for automated setup & customization
+```
+
+---
+
+## Key Design Decisions
+
+- **Separation of Deliberation and Execution**: Cabinet Meetings run headless isolated turns so multi-agent brainstorming never interrupts or pollutes an active solo coding session; once agreed, tasks dispatch cleanly into the target agent's live `tmux` pane.
+- **Zero Stored Credentials, Loopback-First**: Rather than duplicating API keys or proxying model calls, Ming AgentDesk orchestrates the CLIs already authenticated on your machine and binds strictly to `127.0.0.1` by default.
+- **Zero-Third-Party Presence-Aware Web Push**: Implements RFC 8291 (`aes128gcm`) and RFC 8292 (`VAPID ES256`) directly in ~200 lines of Python (`webpush.py`), combined with active-tab focus tracking so alerts stay silent while you work and fire automatically when you lock your phone or step away.
+- **Lifecycle-Bound GPU Monitoring**: Multi-node `nvidia-smi` polling exists strictly for the lifetime of an open `/ws/gpu` modal — zero background SSH probes or idle CPU usage when closed.
+
+---
+
+## Citation & Attribution
+
+Ming AgentDesk is released under the **MIT License**. You are free to use, fork, and adapt it for your own workflow. If you build on Ming AgentDesk, feature its architecture in a write-up, or use it in a research workflow, attribution back to this repository (or a Star) is warmly appreciated.
+
+You can use GitHub's **"Cite this repository"** button (powered by [`CITATION.cff`](./CITATION.cff)) or the BibTeX entry below:
+
+```bibtex
+@software{ming_agentdesk_2026,
+  author  = {Evanan-gan},
+  title   = {Ming AgentDesk: A Lightweight Multi-Agent Collaboration \& Cabinet Meeting Workspace},
+  year    = {2026},
+  version = {0.1.0},
+  url     = {https://github.com/Evanan-gan/Ming-AgentDesk}
+}
 ```
 
 ---
