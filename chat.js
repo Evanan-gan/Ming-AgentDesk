@@ -1284,14 +1284,10 @@ function renderSnapshot(snap) {
         row.className = 'thinking-live-row';
         row.setAttribute('aria-live', 'polite');
         row.innerHTML = `
-          <div class="think-logo-wrap" data-agent="${current}">
-            <span class="think-logo-ring" aria-hidden="true"></span>
-            <span class="mini-badge think-logo-badge" data-agent="${current}">${info.short}</span>
-          </div>
-          <div class="think-live-body">
-            <span class="think-live-label"></span>
-            <span class="think-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-          </div>
+          <span class="mini-badge" data-agent="${current}">${info.short}</span>
+          <span class="think-spin" aria-hidden="true"></span>
+          <span class="think-live-label"></span>
+          <span class="think-sep" aria-hidden="true">·</span>
           <span class="think-timer" data-live-timer="1"></span>`;
         row.querySelector('.think-live-label').textContent = thinkStatus;
         row.querySelector('.think-timer').textContent = liveTimerStartMs != null
