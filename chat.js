@@ -248,6 +248,44 @@ function buildStepListEl(items, cls = 'progress-list') {
   return ul;
 }
 
+let liveTimerStartMs = null;
+
+function formatElapsedSec(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}m ${String(rem).padStart(2, '0')}s`;
+}
+
+function resolveTimerStartMs(snap) {
+  if (viewMode === 'group') {
+    if (!snap?.busy) return null;
+    const starts = Object.values(snap.run || {})
+      .map(v => Number(v?.started_at || 0))
+      .filter(n => n > 0);
+    return starts.length ? Math.min(...starts) * 1000 : (liveTimerStartMs || Date.now());
+  }
+  if (snap?.busy) {
+    if (snap.busy_started_at) return Number(snap.busy_started_at) * 1000;
+    if (pendingTurn?.sentAt) return pendingTurn.sentAt;
+    return liveTimerStartMs || Date.now();
+  }
+  if (pendingTurn?.sentAt) return pendingTurn.sentAt;
+  return null;
+}
+
+function syncLiveTimers() {
+  const active = liveTimerStartMs != null;
+  const label = active ? formatElapsedSec((Date.now() - liveTimerStartMs) / 1000) : '';
+  document.querySelectorAll('[data-live-timer]').forEach(el => {
+    if (el.id === 'progressTimer') el.hidden = !active;
+    if (el.textContent !== label) el.textContent = label;
+  });
+}
+
+setInterval(() => { if (liveTimerStartMs != null) syncLiveTimers(); }, 500);
+
 function renderProgressCard(snap) {
   const card = $('#progressCard');
   if (!card) return;
@@ -255,6 +293,9 @@ function renderProgressCard(snap) {
   const hasSteps = Boolean(steps && Array.isArray(steps.items) && steps.items.length);
   const isBusy = Boolean(snap?.busy);
   const show = isBusy || Boolean(pendingTurn) || (hasSteps && steps.done < steps.total);
+
+  liveTimerStartMs = show ? resolveTimerStartMs(snap) : null;
+  syncLiveTimers();
 
   if (!show) {
     card.hidden = true;
@@ -269,6 +310,7 @@ function renderProgressCard(snap) {
   const fillEl = $('#progressFill');
   const listEl = $('#progressList');
   const toggleBtn = $('#progressToggle');
+  const chevEl = $('#progressChev');
 
   let items = [];
   let done = 0;
@@ -276,7 +318,9 @@ function renderProgressCard(snap) {
   let activity = '';
   let titleText = '';
 
-  if (hasSteps) {
+  const hasRealSteps = hasSteps && (steps.source === 'plan' || steps.items.length > 1 || Number(steps.done || 0) > 0);
+
+  if (hasRealSteps) {
     items = steps.items;
     done = Number(steps.done || 0);
     total = Math.max(1, Number(steps.total || items.length));
@@ -284,28 +328,23 @@ function renderProgressCard(snap) {
     activity = activeItem?.title || steps.activity || snap?.busy_text || '';
     titleText = steps.source === 'plan' ? `任务进度 ${done}/${total}` : `正在处理 ${done}/${total}`;
   } else if (pendingTurn && !isBusy) {
-    titleText = pendingTurn.delivered ? '已送达，等待响应…' : '正在发送…';
-    activity = '分析任务中';
-    items = [{
-      title: pendingTurn.delivered ? '已收到消息，正在思考与准备执行' : '正在将消息送达 Agent…',
-      status: 'in_progress',
-    }];
+    titleText = pendingTurn.delivered ? '已送达，等待响应' : '正在发送';
+    activity = '';
     done = 0;
     total = 1;
   } else {
-    titleText = snap?.busy_text || '正在思考与处理…';
+    titleText = snap?.busy_text || '思考中';
     activity = '';
-    items = [{ title: snap?.busy_text || '分析任务并规划步骤', status: 'in_progress' }];
     done = 0;
     total = 1;
   }
 
-  const metaText = !progressExpanded && activity
+  const metaText = hasRealSteps && !progressExpanded && activity
     ? `· ${activity}`
-    : (hasSteps && steps.activity && steps.activity !== activity ? `· ${steps.activity}` : '');
+    : (hasRealSteps && steps.activity && steps.activity !== activity ? `· ${steps.activity}` : '');
 
   const pct = total > 0 ? Math.max(done > 0 ? Math.round((done / total) * 100) : 8, 8) : 12;
-  const pSig = JSON.stringify({ titleText, metaText, pct, ind: done === 0, exp: progressExpanded, items });
+  const pSig = JSON.stringify({ titleText, metaText, pct, ind: done === 0, exp: progressExpanded, hasRealSteps, items });
   if (pSig === lastProgressSig) return;
   lastProgressSig = pSig;
 
@@ -315,10 +354,11 @@ function renderProgressCard(snap) {
   fillEl.style.width = `${Math.min(100, pct)}%`;
   fillEl.classList.toggle('indeterminate', done === 0);
 
-  toggleBtn.setAttribute('aria-expanded', String(progressExpanded));
-  card.classList.toggle('collapsed', !progressExpanded);
+  if (chevEl) chevEl.hidden = !hasRealSteps;
+  toggleBtn.setAttribute('aria-expanded', String(hasRealSteps && progressExpanded));
+  card.classList.toggle('collapsed', !hasRealSteps || !progressExpanded);
 
-  if (progressExpanded && items.length) {
+  if (hasRealSteps && progressExpanded && items.length) {
     const built = buildStepListEl(items, 'progress-list');
     listEl.replaceChildren(...built.childNodes);
     listEl.hidden = false;
@@ -736,7 +776,7 @@ async function resumeSession(sessionId, title) {
   closeChatWs();
   setRawMode(false);
   clearPendingTurn();
-  if ($('#progressCard')) $('#progressCard').hidden = true;
+  renderProgressCard(null);
   historyLimit = 80;
   latest = null;
   previousSig = '';
@@ -775,7 +815,7 @@ async function startNewChat() {
   closeChatWs();
   setRawMode(false);
   clearPendingTurn();
-  if ($('#progressCard')) $('#progressCard').hidden = true;
+  renderProgressCard(null);
   historyLimit = 80;
   latest = null;
   previousSig = '';
@@ -877,8 +917,7 @@ function renderSnapshot(snap) {
     const allMsgs = snap.messages || [];
     const lastAssist = [...allMsgs].reverse().find(m => m.role === 'assistant')?.text || '';
     const hasNewAssist = Boolean(lastAssist && lastAssist !== pendingTurn.baseLastAssistant);
-    const hasPostUserActivity = allMsgs.length > pendingTurn.baseMsgCount + 1;
-    if (snap.busy || hasNewAssist || hasPostUserActivity) {
+    if (snap.busy || hasNewAssist) {
       clearPendingTurn();
     }
   }
@@ -956,9 +995,9 @@ function renderSnapshot(snap) {
     alertEl.hidden = true;
   }
 
-  // Messages diff check (include optimistic pending bubble state)
+  // Messages diff check (include optimistic pending bubble & busy status text)
   const pendingKey = pendingTurn ? `${pendingTurn.sentAt}:${pendingTurn.delivered ? 1 : 0}:${pendingTurn.text}` : '';
-  const sig = JSON.stringify(snap.messages) + '|' + (snap.truncated_count || 0) + '|' + Boolean(snap.busy) + '|' + formatted + '|' + (cachedHistory.get(current)?.length || 0) + '|' + pendingKey;
+  const sig = JSON.stringify(snap.messages) + '|' + (snap.truncated_count || 0) + '|' + Boolean(snap.busy) + '|' + (snap.busy_text || '') + '|' + formatted + '|' + (cachedHistory.get(current)?.length || 0) + '|' + pendingKey;
   if (sig === previousSig) return;
 
   const atBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 110;
@@ -1219,6 +1258,39 @@ function renderSnapshot(snap) {
     }
   }
 
+  // Show live thinking indicator logo + elapsed timer in feed whenever working without streaming reply yet
+  const lastRealMsg = rawMsgs.length ? rawMsgs[rawMsgs.length - 1] : null;
+  const showThinkingIndicator = Boolean(snap.busy || pendingTurn) && !lastRealMsg?.streaming;
+  if (showThinkingIndicator) {
+    const thinkStatus = snap.busy_text
+      || (pendingTurn && !snap.busy
+        ? (pendingTurn.delivered ? '已送达，等待思考响应' : '正在发送消息')
+        : '思考中');
+    descriptors.push({
+      sig: `thinking-live:${current}:${thinkStatus}`,
+      build: () => {
+        const row = document.createElement('div');
+        row.className = 'thinking-live-row';
+        row.setAttribute('aria-live', 'polite');
+        row.innerHTML = `
+          <div class="think-logo-wrap" data-agent="${current}">
+            <span class="think-logo-ring" aria-hidden="true"></span>
+            <span class="mini-badge think-logo-badge" data-agent="${current}">${info.short}</span>
+          </div>
+          <div class="think-live-body">
+            <span class="think-live-label"></span>
+            <span class="think-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          </div>
+          <span class="think-timer" data-live-timer="1"></span>`;
+        row.querySelector('.think-live-label').textContent = thinkStatus;
+        row.querySelector('.think-timer').textContent = liveTimerStartMs != null
+          ? formatElapsedSec((Date.now() - liveTimerStartMs) / 1000)
+          : '0s';
+        return row;
+      },
+    });
+  }
+
   if (!descriptors.length) {
     const recents = (cachedHistory.get(current) || []).filter(r => !r.archived).slice(0, 6);
     descriptors.push({
@@ -1282,6 +1354,7 @@ function renderSnapshot(snap) {
   }
 
   previousSig = sig;
+  syncLiveTimers();
   if (atBottom) feed.scrollTop = feed.scrollHeight;
   updateScrollBtn();
 }
@@ -1398,7 +1471,7 @@ async function switchAgent(name) {
   connected = false;
   sending = false;
   $('#alertBanner').hidden = true;
-  if ($('#progressCard')) $('#progressCard').hidden = true;
+  renderProgressCard(null);
   renderStatusWhisper(null);
   setConnVisual('', '连接中');
   updateSendState();
@@ -2317,6 +2390,7 @@ function renderGroupSnapshot(grp) {
   }
 
   previousSig = sig;
+  syncLiveTimers();
   if (atBottom) feed.scrollTop = feed.scrollHeight;
   updateScrollBtn();
 }
@@ -2360,7 +2434,7 @@ async function openGroup(gid) {
   clearPendingTurn();
   setRawMode(false);
   $('#alertBanner').hidden = true;
-  if ($('#progressCard')) $('#progressCard').hidden = true;
+  renderProgressCard(null);
   if ($('#viewSwitch')) $('#viewSwitch').hidden = true;
   if ($('#groupBar')) $('#groupBar').hidden = false;
   if ($('#groupTargetBar')) $('#groupTargetBar').hidden = false;

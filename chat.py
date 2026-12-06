@@ -43,6 +43,8 @@ def _save_active_sessions():
 
 ACTIVE_SESSION_IDS = _load_active_sessions()
 LAST_KNOWN_META = {}
+BUSY_SINCE = {}
+LAST_SENT_AT = {}
 AGENT_META = {
     "codex": {"label": "Codex", "short": "兵", "desc": "兵部 · OpenAI Codex"},
     "claude": {"label": "Claude Code", "short": "吏", "desc": "吏部 · Anthropic Claude"},
@@ -91,10 +93,13 @@ TOOL_LEAD_RE = re.compile(
 WORKED_RE = re.compile(r"^\s*(Worked for\s+[^\n]+?)\s*$")
 BUSY_RE = re.compile(
     r"(?:esc\s+to\s+(?:cancel|interrupt)|ctrl\+c\s+to\s+(?:cancel|stop|interrupt)|"
-    r"\b(?:Working|Thinking|Reasoning|Running|Streaming|Compacting|Searching)\s*[.…·(]|"
-    r"▸\s*Running\b|\(\d+[ms]\s+\d*s?\s*[•·]|"
+    r"\b(?:Working|Thinking|Reasoning|Running|Streaming|Compacting|Searching|"
+    r"Reading|Writing|Editing|Analyzing|Planning|Evaluating|Generating|Loading)\b[^.\n]{0,30}(?:\.\.\.|…|·|\()|"
+    r"[○▸]\s*(?:Running|Thinking|Reasoning|Working|Reading|Editing|Searching|Planning)\b|"
+    r"\(\d+[ms]\s+\d*s?\s*[•·]|"
     r"^\s*[✢✳✶✻✽]\s+(?!.*?\bdone\b)(?:[^\n]{1,40}(?:…|\.\.\.|\(\d+s))|"
-    r"[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])",
+    r"[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⣾⣽⣻⢿⡿⣟⣯⣷]|"
+    r"^\s*[\u2801-\u28ff]\s+\S)",
     re.I | re.M,
 )
 PROMPT_WAIT_RE = re.compile(
@@ -389,7 +394,11 @@ def _extract_live_steps(lines):
             s = ln.strip()
             if not s or re.fullmatch(r"[─━═┄┈\s]+", s) or FOOTER_MARKER_RE.search(s):
                 continue
-            m_act = re.match(r"^[○●▸⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏\s]*((?:Running|Working|Thinking|Reasoning|Searching|Reading|Editing|Compacting|Exploring)\b.*)$", s, re.I)
+            m_act = re.match(
+                r"^[○●▸\u2801-\u28ff\s]*((?:Running|Working|Thinking|Reasoning|Searching|Reading|Writing|Editing|Compacting|Exploring|Planning|Analyzing|Evaluating|Generating|Loading)\b.*)$",
+                s,
+                re.I,
+            )
             if m_act:
                 act = re.sub(r"\s*\(ctrl\+o to expand\)\s*$", "", m_act.group(1), flags=re.I).strip()
                 activity = act[:80]
@@ -781,6 +790,16 @@ async def capture_snapshot(name, limit=80):
             live_steps=base.get("live_steps"),
             activity=base.get("live_activity") or base.get("busy_text"),
         )
+        is_busy = bool(base["busy"])
+        if is_busy:
+            if name not in BUSY_SINCE:
+                sent_at = LAST_SENT_AT.get(name, 0)
+                now_ts = time.time()
+                BUSY_SINCE[name] = sent_at if (sent_at and (now_ts - sent_at) < 20) else now_ts
+            busy_started_at = BUSY_SINCE[name]
+        else:
+            BUSY_SINCE.pop(name, None)
+            busy_started_at = None
         return {
             "name": name,
             "session_id": tr["session_id"],
@@ -798,13 +817,24 @@ async def capture_snapshot(name, limit=80):
             "five_hour": base["five_hour"] or rm.get("five_hour"),
             "five_hour_reset": base.get("five_hour_reset") or rm.get("five_hour_reset"),
             "five_hour_reset_short": base.get("five_hour_reset_short") or rm.get("five_hour_reset_short"),
-            "busy": base["busy"],
+            "busy": is_busy,
             "busy_text": base.get("busy_text"),
+            "busy_started_at": busy_started_at,
             "steps": steps_obj,
             "alert": base["alert"],
             "project": PROJECT.name,
         }
 
+    is_busy = bool(tmux_snap["busy"])
+    if is_busy:
+        if name not in BUSY_SINCE:
+            sent_at = LAST_SENT_AT.get(name, 0)
+            now_ts = time.time()
+            BUSY_SINCE[name] = sent_at if (sent_at and (now_ts - sent_at) < 20) else now_ts
+        tmux_snap["busy_started_at"] = BUSY_SINCE[name]
+    else:
+        BUSY_SINCE.pop(name, None)
+        tmux_snap["busy_started_at"] = None
     tmux_snap["session_id"] = None
     tmux_snap["session_title"] = None
     tmux_snap["source"] = "tmux"
@@ -1093,6 +1123,8 @@ async def chat(req):
             if rc:
                 await tmux("delete-buffer", "-b", buf)
             else:
+                if not msg.lstrip().startswith("/"):
+                    LAST_SENT_AT[name] = time.time()
                 asyncio.create_task(_ensure_submitted(name, target, msg))
         elif action == "key":
             key_name = packet.get("key")

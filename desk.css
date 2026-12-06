@@ -1265,6 +1265,93 @@ button { cursor: pointer; touch-action: manipulation; }
   animation: pulse 1s infinite;
 }
 
+/* Live Thinking Indicator Logo + Elapsed Timer in Chat Feed */
+.thinking-live-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 13px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  align-self: flex-start;
+  max-width: min(100%, 420px);
+  animation: fadeIn 0.2s ease;
+}
+.think-logo-wrap {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.think-logo-ring {
+  position: absolute;
+  inset: -2px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  border-top-color: var(--warn);
+  border-right-color: rgba(245, 158, 11, 0.35);
+  animation: spin 1.15s linear infinite;
+}
+.think-logo-wrap[data-agent="codex"] .think-logo-ring { border-top-color: #3b82f6; border-right-color: rgba(59, 130, 246, 0.35); }
+.think-logo-wrap[data-agent="claude"] .think-logo-ring { border-top-color: #d97706; border-right-color: rgba(217, 119, 6, 0.35); }
+.think-logo-wrap[data-agent="antigravity"] .think-logo-ring { border-top-color: #8b5cf6; border-right-color: rgba(139, 92, 246, 0.35); }
+.think-logo-wrap[data-agent="qwen"] .think-logo-ring { border-top-color: #10b981; border-right-color: rgba(16, 185, 129, 0.35); }
+.think-logo-badge {
+  width: 22px;
+  height: 22px;
+  font-size: 11.5px;
+  animation: thinkBreath 2.1s ease-in-out infinite;
+}
+.think-live-body {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.think-live-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.think-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.think-dots span {
+  width: 4px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--text-3);
+  animation: bounce 1.3s ease-in-out infinite;
+}
+.think-dots span:nth-child(2) { animation-delay: 0.18s; }
+.think-dots span:nth-child(3) { animation-delay: 0.36s; }
+.think-timer {
+  font: 11.5px var(--font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 2px 8px;
+  flex-shrink: 0;
+  margin-left: 2px;
+}
+@keyframes thinkBreath {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.92); opacity: 0.78; }
+}
+
 .scroll-bottom {
   position: absolute;
   right: max(calc((100% - 760px) / 2), 18px);
@@ -1345,6 +1432,17 @@ button { cursor: pointer; touch-action: manipulation; }
   color: var(--text);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+.progress-timer {
+  font: 11px var(--font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 1px 7px;
+  flex-shrink: 0;
 }
 .progress-meta {
   flex: 1;
