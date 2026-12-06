@@ -870,14 +870,19 @@ function renderMarkdownInto(el, text) {
   const html = DOMPurify.sanitize(marked.parse(text), {
     ALLOWED_TAGS: [
       'p', 'pre', 'code', 'strong', 'em', 'ul', 'li', 'ol', 'blockquote',
-      'h1', 'h2', 'h3', 'h4', 'hr', 'br', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'del', 'a',
+      'h1', 'h2', 'h3', 'h4', 'hr', 'br', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'del', 'a', 'img',
     ],
-    ALLOWED_ATTR: ['href', 'title', 'class'],
+    ALLOWED_ATTR: ['href', 'title', 'class', 'src', 'alt'],
+    ALLOWED_URI_REGEXP: /^(?:https?:|\/)/i,
   });
   el.innerHTML = html;
   el.querySelectorAll('a').forEach(a => {
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
+  });
+  el.querySelectorAll('img').forEach(img => {
+    img.loading = 'lazy';
+    img.onclick = () => window.open(img.src, '_blank', 'noopener,noreferrer');
   });
   el.querySelectorAll('table').forEach(tbl => {
     const wrap = document.createElement('div');

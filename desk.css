@@ -968,6 +968,15 @@ button { cursor: pointer; touch-action: manipulation; }
 .body a { color: #2563eb; text-decoration: none; }
 [data-theme="dark"] .body a { color: #60a5fa; }
 .body a:hover { text-decoration: underline; }
+.body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  margin: 8px 0;
+  cursor: zoom-in;
+}
 .body hr { border: 0; border-top: 1px solid var(--border); margin: 12px 0; }
 
 .code-block {
