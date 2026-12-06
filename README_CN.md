@@ -14,6 +14,19 @@
 
 ---
 
+## 界面预览
+
+### 内阁会议 · 多 Agent 并发/接力议事与一键派发（浅色模式）
+![Ming AgentDesk 内阁会议界面](./assets/demo-cabinet.png)
+
+### 六部单聊 · 极简思考计时、步骤进度条与自动折叠（深色模式）
+![Ming AgentDesk 单聊深色模式](./assets/demo-solo-dark.png)
+
+### 按需多机 GPU 实时监控（打开才采集，关闭即停）
+![Ming AgentDesk GPU 监控弹窗](./assets/demo-gpu-monitor.png)
+
+---
+
 ## 命名灵感：大明王朝「内阁 + 六部」
 
 明代中枢治理的核心是「**议事决策**」与「**分部执行**」分离：

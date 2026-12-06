@@ -1097,9 +1097,9 @@ function renderSnapshot(snap) {
     const sub = document.createElement('span');
     sub.className = 'pf-sub';
     const subParts = [];
-    if (planItem && toolItems.length) subParts.push(`${toolItems.length} 次工具`);
-    if (thinkItems.length && toolItems.length) subParts.push('含思考');
-    if (errCount) subParts.push(`${errCount} 项异常`);
+    if (planItem && toolItems.length) subParts.push(isEn() ? `${toolItems.length} tools` : `${toolItems.length} 次工具`);
+    if (thinkItems.length && toolItems.length) subParts.push(isEn() ? 'with thinking' : '含思考');
+    if (errCount) subParts.push(isEn() ? `${errCount} errors` : `${errCount} 项异常`);
     sub.textContent = subParts.length ? `· ${subParts.join(' · ')}` : '';
 
     const chev = document.createElement('span');
@@ -2116,9 +2116,9 @@ function renderGroupBars(grp) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'gb-member-pill' + (inRoom ? ' in' : '');
-      b.title = inRoom ? `点击将 ${a.label} 移出本次组会` : `点击邀请 ${a.label} 加入本次组会`;
+      b.title = inRoom ? `点击将 ${agentLabel(a.id)} 移出本次组会` : `点击邀请 ${agentLabel(a.id)} 加入本次组会`;
       b.innerHTML = `<span class="gb-member-dot" data-agent="${a.id}">${a.short}</span><span></span>`;
-      b.querySelector('span:last-child').textContent = (inRoom ? '' : '+ ') + a.label;
+      b.querySelector('span:last-child').textContent = (inRoom ? '' : '+ ') + agentLabel(a.id);
       b.onclick = async () => {
         const next = inRoom ? members.filter(x => x !== a.id) : [...members, a.id];
         if (!next.length) {
@@ -2193,7 +2193,7 @@ function renderGroupBars(grp) {
       b.type = 'button';
       b.className = 'gt-pill' + (sel ? ' active' : '');
       b.dataset.agent = id;
-      b.textContent = a.label;
+      b.textContent = agentLabel(id);
       b.onclick = () => {
         if (sel) {
           if (groupSelectedTargets.length === 1) {
@@ -2346,7 +2346,8 @@ function renderGroupSnapshot(grp) {
               const tag = document.createElement('div');
               tag.className = 'msg-target-tag';
               const names = m.targets.map(a => AGENT_MAP[a]?.label || a).join(' · ');
-              tag.textContent = `点名：${names}（${m.mode === 'sequential' ? '接力' : '并发'}）`;
+              const modeStr = m.mode === 'sequential' ? t('group.mode_relay_txt') : t('group.mode_parallel_txt');
+              tag.textContent = isEn() ? `To: ${names} (${modeStr})` : `点名：${names}（${modeStr}）`;
               wrap.append(tag);
             }
           } else {

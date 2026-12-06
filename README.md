@@ -14,6 +14,25 @@
 
 ---
 
+## Screenshots
+
+### Grand Secretariat Cabinet Meeting (Light Mode)
+*Parallel / Relay multi-agent discussion with shared solo context and one-click **Dispatch ↗** into solo execution.*
+
+![Ming AgentDesk Cabinet Meeting](./assets/demo-cabinet.png)
+
+### Solo Agent Execution, Thinking Timer & Live Steps (Dark Mode)
+*Auto-collapsed tool/thinking blocks, minimal inline thinking timer, real-time step progress, and translucent quota status.*
+
+![Ming AgentDesk Solo Dark Mode](./assets/demo-solo-dark.png)
+
+### On-Demand Multi-Node GPU Monitor
+*Real-time utilization, VRAM, temperature, power, and per-user jobs — polls only while open, zero background overhead when closed.*
+
+![Ming AgentDesk GPU Monitor](./assets/demo-gpu-monitor.png)
+
+---
+
 ## Why "Ming"? (The Ming Dynasty Inspiration)
 
 In the **Ming Dynasty (1368–1644)**, imperial governance was organized around a remarkably effective separation of **deliberation** and **execution**:
@@ -163,6 +182,7 @@ Ming-AgentDesk/
 ├── chat.js           # Incremental flicker-free renderer, GPU modal, Web Push & meeting UI
 ├── desk.css          # Light/dark themes & responsive mobile PWA styles
 ├── icon.svg          # Ming imperial seal SVG emblem
+├── assets/           # Demo UI screenshots (synthetic, privacy-free)
 ├── CITATION.cff      # Machine-readable citation metadata (GitHub "Cite this repository")
 ├── .env.example      # Configuration template
 ├── README_CN.md      # Chinese documentation
