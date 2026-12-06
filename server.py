@@ -35,6 +35,7 @@ FILES = {
     "/sw.js": "sw.js",
     "/icon.svg": "icon.svg",
     "/xterm.js": "node_modules/@xterm/xterm/lib/xterm.js",
+    "/i18n.js": "i18n.js",
     "/chat.js": "chat.js",
     "/desk.css": "desk.css",
     "/marked.js": "node_modules/marked/lib/marked.umd.js",
@@ -54,7 +55,7 @@ async def asset(req):
         headers["Service-Worker-Allowed"] = "/"
     elif req.path == "/icon.svg":
         headers["Content-Type"] = "image/svg+xml"
-    elif req.path in ("/", "/chat.js", "/desk.css"):
+    elif req.path in ("/", "/i18n.js", "/chat.js", "/desk.css"):
         headers["Cache-Control"] = "no-cache"
     return web.FileResponse(ROOT / FILES[req.path], headers=headers)
 

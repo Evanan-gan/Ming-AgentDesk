@@ -1838,6 +1838,11 @@ button { cursor: pointer; touch-action: manipulation; }
 .raw-keys button.danger { color: #ff7b72; border-color: rgba(255, 123, 114, 0.35); }
 
 /* Notification Bell & Modal */
+.lang-btn {
+  font: 12px var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
 .notify-top-btn { position: relative; }
 .notify-top-btn.active { color: var(--text); }
 .notify-dot {

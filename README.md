@@ -47,7 +47,7 @@ In the **Ming Dynasty (1368–1644)**, imperial governance was organized around 
 - **Chat + Native Terminal Dual View**: Move effortlessly between a clean Markdown chat UI and a full-bleed `tmux` terminal (`xterm.js`) with mouse wheel & mobile touch scrolling; interactive CLI menus (like `/model`) open directly in the terminal so they never get stuck.
 - **On-Demand Live GPU Monitor (`GPUs Top`)**: Click the topbar microchip icon to watch real-time GPU utilization, VRAM, temperature, power draw, and per-user running processes across your local machine or multiple Linux/Windows SSH GPU servers. Strictly lifecycle-bound to the modal — **zero background polling when closed**.
 - **Presence-Aware Native Web Push**: Built-in pure-Python RFC 8291 (`aes128gcm`) + RFC 8292 (`VAPID ES256`) push notifications for **Desktop Chrome/Edge/Firefox** and **iOS 16.4+ Safari Home Screen PWA** — zero third-party push accounts or KYC required. Automatically suppresses notifications while you are actively viewing the page, and alerts you when away/locked for long tasks, Cabinet Meeting completions, or permission prompts (with optional Bark, WeCom, PushPlus, and Server酱 channels).
-- **Work From Anywhere**: Mobile PWA-ready layout, voice-friendly symbol & command shortcut bar, universal file upload (picker, clipboard paste, drag & drop up to 100 MB), and auto-categorized, noise-filtered session history.
+- **Work From Anywhere**: Mobile PWA-ready layout, one-click **English / 中文 (`EN` / `中`)** bilingual UI switch (auto-detects browser locale), voice-friendly symbol & command shortcut bar, universal file upload (picker, clipboard paste, drag & drop up to 100 MB), and auto-categorized, noise-filtered session history.
 
 ---
 
@@ -159,6 +159,7 @@ Ming-AgentDesk/
 ├── webpush.py        # Pure-cryptography RFC 8291 (aes128gcm) + RFC 8292 (VAPID) Web Push sender
 ├── sw.js             # Service Worker for Desktop Chrome & iOS 16.4+ Safari PWA notifications
 ├── index.html        # Single-page workspace UI
+├── i18n.js           # Zero-dependency English / Chinese bilingual UI switcher
 ├── chat.js           # Incremental flicker-free renderer, GPU modal, Web Push & meeting UI
 ├── desk.css          # Light/dark themes & responsive mobile PWA styles
 ├── icon.svg          # Ming imperial seal SVG emblem

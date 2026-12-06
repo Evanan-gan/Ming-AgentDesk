@@ -13,7 +13,7 @@
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="apple-touch-icon" href="/icon.svg">
   <link rel="stylesheet" href="/xterm.css">
-  <link rel="stylesheet" href="/desk.css?v=3">
+  <link rel="stylesheet" href="/desk.css?v=4">
 </head>
 <body>
   <div class="app-shell">
@@ -28,55 +28,56 @@
           </div>
         </div>
         <div class="sidebar-head-actions">
-          <button id="drawerThemeBtn" class="icon-btn mobile-only" type="button" aria-label="切换深浅色主题" title="切换深浅色主题">☾</button>
-          <button id="closeDrawer" class="icon-btn mobile-only" type="button" aria-label="关闭侧边栏">✕</button>
+          <button id="drawerLangBtn" class="icon-btn lang-btn mobile-only" type="button" aria-label="Switch Language" data-i18n-title="top.lang_title">EN</button>
+          <button id="drawerThemeBtn" class="icon-btn mobile-only" type="button" aria-label="Toggle Theme" data-i18n-title="top.theme_title">☾</button>
+          <button id="closeDrawer" class="icon-btn mobile-only" type="button" aria-label="Close Sidebar">✕</button>
         </div>
       </div>
 
       <div class="group-section">
         <div class="section-head">
-          <span class="section-label">内阁会议</span>
-          <button id="newGroupBtn" class="tiny-btn primary" type="button" title="新建多 Agent 内阁会议">+ 开会</button>
+          <span class="section-label" data-i18n="cabinet.title">内阁会议</span>
+          <button id="newGroupBtn" class="tiny-btn primary" type="button" data-i18n="cabinet.new" data-i18n-title="cabinet.new_title">+ 开会</button>
         </div>
-        <div id="groupList" class="group-list" role="listbox" aria-label="内阁会议列表"></div>
+        <div id="groupList" class="group-list" role="listbox" aria-label="Cabinet Meetings"></div>
       </div>
 
-      <div class="section-label">单聊 Agent</div>
-      <div id="agentList" class="agent-list" role="listbox" aria-label="选择 Agent"></div>
+      <div class="section-label" data-i18n="agents.section">单聊 Agent</div>
+      <div id="agentList" class="agent-list" role="listbox" aria-label="Select Agent"></div>
 
       <div class="history-section">
         <div class="section-head">
-          <span class="section-label">历史聊天记录</span>
+          <span class="section-label" data-i18n="history.title">历史聊天记录</span>
           <div class="section-tools">
-            <button id="refreshHistoryBtn" class="tiny-btn" type="button" title="刷新历史列表">↻</button>
-            <button id="newChatBtn" class="tiny-btn primary" type="button" title="新建对话">+ 新建</button>
+            <button id="refreshHistoryBtn" class="tiny-btn" type="button" data-i18n-title="history.refresh_title">↻</button>
+            <button id="newChatBtn" class="tiny-btn primary" type="button" data-i18n="history.new" data-i18n-title="history.new_title">+ 新建</button>
           </div>
         </div>
-        <input id="historySearch" class="history-search" type="search" placeholder="搜索历史对话…" autocomplete="off">
-        <div id="historyList" class="history-list" role="list" aria-label="历史聊天记录">
-          <div class="history-empty">加载历史记录中…</div>
+        <input id="historySearch" class="history-search" type="search" data-i18n-ph="history.search" placeholder="搜索历史对话…" autocomplete="off">
+        <div id="historyList" class="history-list" role="list" aria-label="Chat History">
+          <div class="history-empty" data-i18n="history.loading">加载历史记录中…</div>
         </div>
       </div>
 
       <details class="sidebar-card">
         <summary class="card-head">
-          <span>当前会话状态</span>
-          <span id="sidebarStatus" class="pill-mini">连接中</span>
+          <span data-i18n="status.card_title">当前会话状态</span>
+          <span id="sidebarStatus" class="pill-mini" data-i18n="status.connecting">连接中</span>
         </summary>
         <dl id="stats" class="stats-grid"></dl>
       </details>
 
       <div class="sidebar-actions">
-        <button class="action-chip" type="button" data-slash="/model">切换模型 /model</button>
-        <button class="action-chip" type="button" data-slash="/status">会话状态 /status</button>
-        <button class="action-chip" type="button" id="openNativeTerm">原生终端 ↗</button>
-        <button class="action-chip danger" type="button" id="restartBtn">重启此会话</button>
+        <button class="action-chip" type="button" data-slash="/model" data-i18n="action.model">切换模型 /model</button>
+        <button class="action-chip" type="button" data-slash="/status" data-i18n="action.status">会话状态 /status</button>
+        <button class="action-chip" type="button" id="openNativeTerm" data-i18n="action.terminal">原生终端 ↗</button>
+        <button class="action-chip danger" type="button" id="restartBtn" data-i18n="action.restart">重启此会话</button>
       </div>
     </aside>
 
     <main class="workspace">
       <div id="dropOverlay" class="drop-overlay" hidden>
-        <div class="drop-box">松开即可上传文件到工作站</div>
+        <div class="drop-box" data-i18n="drop.hint">松开即可上传文件到工作站</div>
       </div>
       <header class="topbar">
         <div class="topbar-left">
@@ -98,45 +99,46 @@
         </div>
 
         <div class="topbar-right">
-          <button id="notifyBtn" class="icon-btn notify-top-btn" type="button" aria-label="消息推送通知设置" title="离席消息推送开关与设置">
+          <button id="notifyBtn" class="icon-btn notify-top-btn" type="button" aria-label="Notifications" data-i18n-title="top.notify_title">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
               <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
             </svg>
             <span id="notifyBadgeDot" class="notify-dot" hidden></span>
           </button>
-          <button id="gpuBtn" class="icon-btn" type="button" aria-label="查看 GPU 使用情况" title="GPU 实时监控（打开才运行，关闭即停）">
+          <button id="gpuBtn" class="icon-btn" type="button" aria-label="GPU Monitor" data-i18n-title="top.gpu_title">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <rect x="6" y="6" width="12" height="12" rx="2.5"/>
               <rect x="9.5" y="9.5" width="5" height="5" rx="0.8"/>
               <path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>
             </svg>
           </button>
-          <button id="historyBtn" class="icon-btn mobile-only" type="button" aria-label="历史聊天记录" title="历史聊天记录">
+          <button id="historyBtn" class="icon-btn mobile-only" type="button" aria-label="History" data-i18n-title="top.history_title">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
             </svg>
           </button>
-          <div id="viewSwitch" class="segmented" role="tablist" aria-label="视图切换">
-            <button id="chatTab" type="button" role="tab" aria-pressed="true">对话</button>
-            <button id="termTab" type="button" role="tab" aria-pressed="false">终端</button>
+          <div id="viewSwitch" class="segmented" role="tablist" aria-label="View Switch">
+            <button id="chatTab" type="button" role="tab" aria-pressed="true" data-i18n="tab.chat">对话</button>
+            <button id="termTab" type="button" role="tab" aria-pressed="false" data-i18n="tab.terminal">终端</button>
           </div>
-          <button id="themeBtn" class="icon-btn desktop-theme-btn" type="button" aria-label="切换深浅色主题" title="切换深浅色主题">☾</button>
+          <button id="langBtn" class="icon-btn lang-btn desktop-theme-btn" type="button" aria-label="Switch Language" data-i18n-title="top.lang_title">EN</button>
+          <button id="themeBtn" class="icon-btn desktop-theme-btn" type="button" aria-label="Toggle Theme" data-i18n-title="top.theme_title">☾</button>
         </div>
       </header>
 
       <div id="groupBar" class="group-bar" hidden>
         <div class="group-bar-row">
-          <span class="gb-label">参会成员</span>
+          <span class="gb-label" data-i18n="group.members">参会成员</span>
           <div id="groupMemberPills" class="gb-pills"></div>
           <div class="gb-actions">
-            <button id="groupAddCtxBtn" class="gb-btn" type="button" title="从单聊聊天记录引入背景">+ 引入记录</button>
-            <button id="groupRenameBtn" class="gb-btn" type="button" title="重命名内阁会议">✎</button>
-            <button id="groupDeleteBtn" class="gb-btn danger" type="button" title="删除此内阁会议">🗑</button>
+            <button id="groupAddCtxBtn" class="gb-btn" type="button" data-i18n="group.add_ctx" data-i18n-title="group.add_ctx_title">+ 引入记录</button>
+            <button id="groupRenameBtn" class="gb-btn" type="button" data-i18n-title="group.rename_title">✎</button>
+            <button id="groupDeleteBtn" class="gb-btn danger" type="button" data-i18n-title="group.delete_title">🗑</button>
           </div>
         </div>
         <div id="groupCtxRow" class="group-ctx-row" hidden>
-          <span class="gb-label">背景记录</span>
+          <span class="gb-label" data-i18n="group.ctx_label">背景记录</span>
           <div id="groupCtxChips" class="gb-ctx-chips"></div>
         </div>
       </div>
@@ -155,13 +157,13 @@
         <div class="term-toolbar">
           <div class="term-meta">
             <span class="term-dot" aria-hidden="true"></span>
-            <span id="termLabel" class="term-label">终端</span>
+            <span id="termLabel" class="term-label" data-i18n="term.label">终端</span>
             <span id="termSizeBadge" class="term-size-badge">--×--</span>
           </div>
           <div class="term-tools">
-            <button type="button" id="termFontDown" class="term-tool-btn" aria-label="缩小字号">A-</button>
-            <button type="button" id="termFontUp" class="term-tool-btn" aria-label="放大字号">A+</button>
-            <button type="button" id="termReconnectBtn" class="term-tool-btn" aria-label="重新连接终端">重连</button>
+            <button type="button" id="termFontDown" class="term-tool-btn" aria-label="Decrease Font">A-</button>
+            <button type="button" id="termFontUp" class="term-tool-btn" aria-label="Increase Font">A+</button>
+            <button type="button" id="termReconnectBtn" class="term-tool-btn" aria-label="Reconnect Terminal" data-i18n="term.reconnect">重连</button>
           </div>
         </div>
         <div class="terminal-stage">
@@ -173,9 +175,9 @@
           <button type="button" data-raw-key="ShiftTab">⇧Tab</button>
           <button type="button" data-raw-key="Up">↑</button>
           <button type="button" data-raw-key="Down">↓</button>
-          <button type="button" data-raw-key="PageUp">⇞ 上翻</button>
-          <button type="button" data-raw-key="PageDown">⇟ 下翻</button>
-          <button type="button" data-raw-key="Enter">回车</button>
+          <button type="button" data-raw-key="PageUp" data-i18n="term.pgup">⇞ 上翻</button>
+          <button type="button" data-raw-key="PageDown" data-i18n="term.pgdn">⇟ 下翻</button>
+          <button type="button" data-raw-key="Enter" data-i18n="term.enter">回车</button>
           <button type="button" data-raw-key="CtrlC" class="danger">^C</button>
         </div>
       </div>
@@ -187,12 +189,12 @@
           <div class="progress-head">
             <button id="progressToggle" class="progress-toggle" type="button" aria-expanded="true">
               <span class="progress-spinner" aria-hidden="true"></span>
-              <span id="progressTitle" class="progress-title">正在处理…</span>
+              <span id="progressTitle" class="progress-title" data-i18n="progress.processing">正在处理…</span>
               <span id="progressTimer" class="progress-timer" data-live-timer="1" hidden></span>
               <span id="progressMeta" class="progress-meta"></span>
               <span id="progressChev" class="progress-chev" aria-hidden="true">▾</span>
             </button>
-            <button id="stopBtn" class="stop-btn" type="button">停止 ^C</button>
+            <button id="stopBtn" class="stop-btn" type="button" data-i18n="progress.stop">停止 ^C</button>
           </div>
           <div id="progressTrack" class="progress-track" hidden>
             <div id="progressFill" class="progress-fill"></div>
@@ -202,11 +204,11 @@
 
         <div id="quickBar" class="quick-bar" hidden>
           <div class="quick-row">
-            <span class="quick-tag">命令</span>
+            <span class="quick-tag" data-i18n="quick.cmd">命令</span>
             <div id="quickCmdRow" class="quick-strip"></div>
           </div>
           <div class="quick-row">
-            <span class="quick-tag">符号</span>
+            <span class="quick-tag" data-i18n="quick.sym">符号</span>
             <div class="quick-strip">
               <button type="button" data-insert="/">/</button>
               <button type="button" data-insert="@">@</button>
@@ -224,13 +226,13 @@
               <button type="button" data-insert="=">=</button>
               <button type="button" data-insert=" | ">|</button>
               <button type="button" data-insert=" && ">&amp;&amp;</button>
-              <button type="button" data-insert="\n">↵ 换行</button>
+              <button type="button" data-insert="\n" data-i18n="quick.newline">↵ 换行</button>
             </div>
           </div>
           <div class="quick-row">
-            <span class="quick-tag">按键</span>
+            <span class="quick-tag" data-i18n="quick.key">按键</span>
             <div class="quick-strip">
-              <button type="button" data-chat-key="Enter" class="primary">确认 ↵</button>
+              <button type="button" data-chat-key="Enter" class="primary" data-i18n="quick.confirm">确认 ↵</button>
               <button type="button" data-chat-key="Up">↑</button>
               <button type="button" data-chat-key="Down">↓</button>
               <button type="button" data-chat-key="Tab">Tab</button>
@@ -247,21 +249,21 @@
         </div>
 
         <div id="groupTargetBar" class="group-target-bar" hidden>
-          <span class="gt-label">本轮回答</span>
+          <span class="gt-label" data-i18n="group.responders">本轮回答</span>
           <div id="groupTargetPills" class="gt-pills"></div>
-          <button id="groupModeBtn" class="gt-mode-btn" type="button" title="切换并发讨论或接力讨论">并发</button>
+          <button id="groupModeBtn" class="gt-mode-btn" type="button" data-i18n-title="group.mode_title">并发</button>
         </div>
 
         <div id="attachTray" class="attach-tray" hidden></div>
 
         <form id="composer" class="composer">
-          <button id="quickToggle" class="composer-tool" type="button" aria-label="快捷命令与控制键" title="快捷命令与控制键" aria-pressed="false">
+          <button id="quickToggle" class="composer-tool" type="button" aria-label="Quick commands" data-i18n-title="composer.quick_title" aria-pressed="false">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="5" width="18" height="14" rx="3"/>
               <path d="M7 9h.01M11 9h.01M15 9h.01M7 13h.01M11 13h.01M15 13h.01M8 16h8"/>
             </svg>
           </button>
-          <button id="uploadBtn" class="composer-tool" type="button" aria-label="上传文件" title="上传文件（图片/文档/代码/表格/压缩包等）">
+          <button id="uploadBtn" class="composer-tool" type="button" aria-label="Upload files" data-i18n-title="composer.upload_title">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
             </svg>
@@ -281,86 +283,86 @@
   </div>
 
   <!-- Group Dispatch Modal -->
-  <div id="dispatchModal" class="desk-modal" hidden role="dialog" aria-modal="true" aria-label="派发任务到单聊">
+  <div id="dispatchModal" class="desk-modal" hidden role="dialog" aria-modal="true" aria-label="Dispatch Task">
     <div class="desk-modal-card">
       <div class="desk-modal-head">
-        <h3>派发任务给单聊 Agent 执行</h3>
-        <button type="button" class="icon-btn" data-close-modal="dispatchModal" aria-label="关闭">✕</button>
+        <h3 data-i18n="modal.dispatch_title">派发任务给单聊 Agent 执行</h3>
+        <button type="button" class="icon-btn" data-close-modal="dispatchModal" aria-label="Close">✕</button>
       </div>
       <div class="desk-modal-body">
-        <div class="dm-label">选择执行 Agent</div>
+        <div class="dm-label" data-i18n="modal.dispatch_pick">选择执行 Agent</div>
         <div id="dispatchAgentGrid" class="dm-agent-grid"></div>
-        <div class="dm-label">派发内容（可按需修改）</div>
+        <div class="dm-label" data-i18n="modal.dispatch_text">派发内容（可按需修改）</div>
         <textarea id="dispatchText" class="dm-textarea" rows="6"></textarea>
       </div>
       <div class="desk-modal-foot">
-        <button type="button" class="tiny-btn" data-close-modal="dispatchModal">取消</button>
-        <button type="button" id="dispatchConfirmBtn" class="tiny-btn primary">发送并切到该 Agent 单聊</button>
+        <button type="button" class="tiny-btn" data-close-modal="dispatchModal" data-i18n="modal.cancel">取消</button>
+        <button type="button" id="dispatchConfirmBtn" class="tiny-btn primary" data-i18n="modal.dispatch_confirm">发送并切到该 Agent 单聊</button>
       </div>
     </div>
   </div>
 
   <!-- Group Context Reference Modal -->
-  <div id="ctxRefModal" class="desk-modal" hidden role="dialog" aria-modal="true" aria-label="引入单聊聊天记录">
+  <div id="ctxRefModal" class="desk-modal" hidden role="dialog" aria-modal="true" aria-label="Attach Context">
     <div class="desk-modal-card">
       <div class="desk-modal-head">
-        <h3>引入单聊聊天记录作为内阁会议背景</h3>
-        <button type="button" class="icon-btn" data-close-modal="ctxRefModal" aria-label="关闭">✕</button>
+        <h3 data-i18n="modal.ctx_title">引入单聊聊天记录作为内阁会议背景</h3>
+        <button type="button" class="icon-btn" data-close-modal="ctxRefModal" aria-label="Close">✕</button>
       </div>
       <div class="desk-modal-body">
         <div id="ctxAgentTabs" class="dm-agent-tabs"></div>
         <div id="ctxSessionList" class="dm-session-list"></div>
       </div>
       <div class="desk-modal-foot">
-        <button type="button" class="tiny-btn primary" data-close-modal="ctxRefModal">完成</button>
+        <button type="button" class="tiny-btn primary" data-close-modal="ctxRefModal" data-i18n="modal.done">完成</button>
       </div>
     </div>
   </div>
 
   <!-- On-Demand Live GPU Monitor Modal -->
-  <div id="gpuModal" class="desk-modal" hidden role="dialog" aria-modal="true" aria-label="GPU 实时监控">
+  <div id="gpuModal" class="desk-modal" hidden role="dialog" aria-modal="true" aria-label="GPU Monitor">
     <div class="desk-modal-card gpu-modal-card">
       <div class="desk-modal-head">
         <div class="gpu-modal-title">
           <span id="gpuLiveDot" class="gpu-live-dot" aria-hidden="true"></span>
-          <h3>GPU 监控</h3>
-          <span id="gpuUpdateTime" class="gpu-time-tag">连接中…</span>
+          <h3 data-i18n="gpu.title">GPU 监控</h3>
+          <span id="gpuUpdateTime" class="gpu-time-tag" data-i18n="gpu.connecting">连接中…</span>
         </div>
         <div class="gpu-head-actions">
-          <button type="button" id="gpuRefreshBtn" class="tiny-btn" title="立即刷新">↻ 刷新</button>
-          <button type="button" id="gpuCloseBtn" class="icon-btn" aria-label="关闭并停止监控">✕</button>
+          <button type="button" id="gpuRefreshBtn" class="tiny-btn" data-i18n="gpu.refresh">↻ 刷新</button>
+          <button type="button" id="gpuCloseBtn" class="icon-btn" aria-label="Close">✕</button>
         </div>
       </div>
-      <div id="gpuSummary" class="gpu-summary">正在连接节点采集 GPU 状态…</div>
+      <div id="gpuSummary" class="gpu-summary" data-i18n="gpu.summary_init">正在连接节点采集 GPU 状态…</div>
       <div id="gpuBody" class="desk-modal-body gpu-body">
-        <div class="empty-state"><div class="spinner"></div><p>正在采集节点 GPU 信息…</p></div>
+        <div class="empty-state"><div class="spinner"></div><p data-i18n="gpu.body_init">正在采集节点 GPU 信息…</p></div>
       </div>
       <div class="desk-modal-foot gpu-foot">
-        <span class="gpu-foot-note">仅打开弹窗时每 3 秒刷新 · 关闭后后台立即停止</span>
-        <button type="button" id="gpuDoneBtn" class="tiny-btn primary">关闭</button>
+        <span class="gpu-foot-note" data-i18n="gpu.foot_note">仅打开弹窗时每 3 秒刷新 · 关闭后后台立即停止</span>
+        <button type="button" id="gpuDoneBtn" class="tiny-btn primary" data-i18n="modal.close">关闭</button>
       </div>
     </div>
   </div>
 
   <!-- Native Web Push & Notification Settings Modal -->
-  <div id="notifyModal" class="desk-modal" hidden role="dialog" aria-modal="true" aria-label="消息推送设置">
+  <div id="notifyModal" class="desk-modal" hidden role="dialog" aria-modal="true" aria-label="Push Notifications">
     <div class="desk-modal-card notify-modal-card">
       <div class="desk-modal-head">
-        <h3>消息推送通知</h3>
-        <button type="button" class="icon-btn" data-close-modal="notifyModal" aria-label="关闭">✕</button>
+        <h3 data-i18n="notify.title">消息推送通知</h3>
+        <button type="button" class="icon-btn" data-close-modal="notifyModal" aria-label="Close">✕</button>
       </div>
       <div class="desk-modal-body">
-        <div id="notifyStateBar" class="notify-state-bar">读取状态中…</div>
+        <div id="notifyStateBar" class="notify-state-bar" data-i18n="notify.loading">读取状态中…</div>
 
         <div class="webpush-box">
           <div class="webpush-head">
             <div>
-              <div class="notify-row-title">浏览器 / 手机原生通知（推荐）</div>
-              <div id="webpushSubHint" class="notify-row-sub">零第三方、零实名，支持 Chrome 与 iPhone 主屏幕 PWA 锁屏弹窗</div>
+              <div class="notify-row-title" data-i18n="notify.wp_title">浏览器 / 手机原生通知（推荐）</div>
+              <div id="webpushSubHint" class="notify-row-sub" data-i18n="notify.wp_sub">零第三方、零实名，支持 Chrome 与 iPhone 主屏幕 PWA 锁屏弹窗</div>
             </div>
-            <button type="button" id="webpushActionBtn" class="tiny-btn primary">开启本机通知</button>
+            <button type="button" id="webpushActionBtn" class="tiny-btn primary" data-i18n="notify.wp_enable">开启本机通知</button>
           </div>
-          <div id="webpushIosGuide" class="webpush-guide" hidden>
+          <div id="webpushIosGuide" class="webpush-guide" hidden data-i18n="notify.wp_ios_guide">
             iPhone Safari 需先点底部「分享 → 添加到主屏幕」，再从桌面图标打开「Ming AgentDesk」后点击「开启本机通知」。
           </div>
           <div id="webpushDevices" class="webpush-devices"></div>
@@ -368,55 +370,56 @@
 
         <label class="notify-switch-row">
           <div>
-            <div class="notify-row-title">总开关：开启离席推送</div>
-            <div class="notify-row-sub">长任务完成、内阁议事结束、或需要你拍板确认时推送</div>
+            <div class="notify-row-title" data-i18n="notify.master_title">总开关：开启离席推送</div>
+            <div class="notify-row-sub" data-i18n="notify.master_sub">长任务完成、内阁议事结束、或需要你拍板确认时推送</div>
           </div>
           <input id="notifyEnabled" type="checkbox" class="notify-toggle">
         </label>
         <label class="notify-switch-row">
           <div>
-            <div class="notify-row-title">我在网页前台时不打扰</div>
-            <div class="notify-row-sub">网页处于前台聚焦时自动静默；切到后台 / 锁屏 / 离开后才推送</div>
+            <div class="notify-row-title" data-i18n="notify.away_title">我在网页前台时不打扰</div>
+            <div class="notify-row-sub" data-i18n="notify.away_sub">网页处于前台聚焦时自动静默；切到后台 / 锁屏 / 离开后才推送</div>
           </div>
           <input id="notifyAwayOnly" type="checkbox" class="notify-toggle" checked>
         </label>
         <div class="notify-field">
-          <label class="dm-label" for="notifyMinSec">普通回复仅在任务耗时超过（秒）时推送</label>
+          <label class="dm-label" for="notifyMinSec" data-i18n="notify.min_sec_lbl">普通回复仅在任务耗时超过（秒）时推送</label>
           <input id="notifyMinSec" class="notify-input notify-num" type="number" min="0" max="600" value="20">
-          <div class="notify-hint">需要你确认权限或选选项时会无视时长立即推送；设为 20 秒可过滤日常短回复。</div>
+          <div class="notify-hint" data-i18n="notify.min_sec_hint">需要你确认权限或选选项时会无视时长立即推送；设为 20 秒可过滤日常短回复。</div>
         </div>
 
         <details class="notify-extra">
-          <summary>可选：同时附加 Bark / 第三方通道</summary>
+          <summary data-i18n="notify.extra_summary">可选：同时附加 Bark / 第三方通道</summary>
           <div class="notify-extra-body">
             <div class="notify-field">
-              <label class="dm-label" for="notifyChannel">附加通道</label>
+              <label class="dm-label" for="notifyChannel" data-i18n="notify.extra_channel">附加通道</label>
               <select id="notifyChannel" class="notify-input">
-                <option value="webpush">仅使用浏览器原生通知（默认）</option>
-                <option value="bark">同时推送到 Bark（iPhone）</option>
-                <option value="pushplus">同时推送到 PushPlus</option>
-                <option value="serverchan">同时推送到 Server酱</option>
-                <option value="wecom">同时推送到企业微信机器人</option>
+                <option value="webpush" data-i18n="notify.ch_webpush">仅使用浏览器原生通知（默认）</option>
+                <option value="bark" data-i18n="notify.ch_bark">同时推送到 Bark（iPhone）</option>
+                <option value="pushplus" data-i18n="notify.ch_pushplus">同时推送到 PushPlus</option>
+                <option value="serverchan" data-i18n="notify.ch_serverchan">同时推送到 Server酱</option>
+                <option value="wecom" data-i18n="notify.ch_wecom">同时推送到企业微信机器人</option>
               </select>
             </div>
             <div id="notifyTargetWrap" class="notify-field" hidden>
-              <label class="dm-label" id="notifyTargetLabel" for="notifyTarget">Token / 推送地址</label>
-              <input id="notifyTarget" class="notify-input" type="password" autocomplete="off" placeholder="粘贴你的 Token 或 URL…">
+              <label class="dm-label" id="notifyTargetLabel" for="notifyTarget" data-i18n="notify.target_lbl">Token / 推送地址</label>
+              <input id="notifyTarget" class="notify-input" type="password" autocomplete="off" data-i18n-ph="notify.target_ph" placeholder="粘贴你的 Token 或 URL…">
               <div id="notifyTargetHint" class="notify-hint"></div>
             </div>
           </div>
         </details>
       </div>
       <div class="desk-modal-foot notify-foot">
-        <button type="button" id="notifyTestBtn" class="tiny-btn">发送测试</button>
+        <button type="button" id="notifyTestBtn" class="tiny-btn" data-i18n="notify.test">发送测试</button>
         <div style="display:flex;gap:8px;">
-          <button type="button" class="tiny-btn" data-close-modal="notifyModal">取消</button>
-          <button type="button" id="notifySaveBtn" class="tiny-btn primary">保存设置</button>
+          <button type="button" class="tiny-btn" data-close-modal="notifyModal" data-i18n="modal.cancel">取消</button>
+          <button type="button" id="notifySaveBtn" class="tiny-btn primary" data-i18n="modal.save">保存设置</button>
         </div>
       </div>
     </div>
   </div>
 
-  <script src="/chat.js?v=3"></script>
+  <script src="/i18n.js?v=1"></script>
+  <script src="/chat.js?v=4"></script>
 </body>
 </html>

@@ -1,4 +1,9 @@
 const $ = s => document.querySelector(s);
+const t = (k, vars) => (window.DeskI18n ? window.DeskI18n.t(k, vars) : k);
+const isEn = () => window.DeskI18n?.lang === 'en';
+const agentLabel = id => t(`agent.${id}.label`);
+const agentDesc = id => t(`agent.${id}.desc`);
+
 const AGENTS = [
   { id: 'codex', label: 'Codex', short: '兵', desc: '兵部 · OpenAI Codex' },
   { id: 'claude', label: 'Claude Code', short: '吏', desc: '吏部 · Anthropic Claude' },
@@ -6,6 +11,7 @@ const AGENTS = [
   { id: 'qwen', label: '本地 Qwen', short: '户', desc: '户部 · 本地模型' },
 ];
 const AGENT_MAP = Object.fromEntries(AGENTS.map(a => [a.id, a]));
+let lastOverviewItems = null;
 
 const feed = $('#feed');
 const input = $('#input');
@@ -173,12 +179,14 @@ function showToast(msg, ms = 2600) {
 }
 
 function displayUsage(v) {
-  if (!v) return '未报告';
+  if (!v) return t('stat.unreported');
+  if (isEn()) return v.trim();
   return v.replace(/(\d+%)\s*left/i, '剩余 $1').replace(/(\d+%)\s*used/i, '已用 $1');
 }
 
 function displayUsageCompact(v) {
   if (!v) return '';
+  if (isEn()) return v.trim();
   return v
     .replace(/(\d+%)\s*left/i, '剩$1')
     .replace(/(\d+%)\s*used/i, '$1')
@@ -211,7 +219,7 @@ function renderStatusWhisper(snap) {
     parts.push(m);
   }
   if (snap.context) {
-    parts.push('上下文 ' + displayUsageCompact(snap.context));
+    parts.push(t('whisper.ctx') + ' ' + displayUsageCompact(snap.context));
   }
   if (snap.five_hour) {
     const r5 = snap.five_hour_reset_short || snap.five_hour_reset;
@@ -219,7 +227,7 @@ function renderStatusWhisper(snap) {
   }
   if (snap.weekly) {
     const rw = snap.weekly_reset_short || snap.weekly_reset;
-    parts.push('周 ' + displayUsageCompact(snap.weekly) + (rw ? ` (${rw})` : ''));
+    parts.push(t('whisper.wk') + ' ' + displayUsageCompact(snap.weekly) + (rw ? ` (${rw})` : ''));
   }
   el.textContent = parts.join(' · ');
 }
@@ -326,14 +334,16 @@ function renderProgressCard(snap) {
     total = Math.max(1, Number(steps.total || items.length));
     const activeItem = items.find(x => x.status === 'in_progress');
     activity = activeItem?.title || steps.activity || snap?.busy_text || '';
-    titleText = steps.source === 'plan' ? `任务进度 ${done}/${total}` : `正在处理 ${done}/${total}`;
+    titleText = steps.source === 'plan'
+      ? t('progress.plan_title', { d: done, t: total })
+      : t('progress.auto_title', { d: done, t: total });
   } else if (pendingTurn && !isBusy) {
-    titleText = pendingTurn.delivered ? '已送达，等待响应' : '正在发送';
+    titleText = pendingTurn.delivered ? t('progress.delivered_wait') : t('progress.sending');
     activity = '';
     done = 0;
     total = 1;
   } else {
-    titleText = snap?.busy_text || '思考中';
+    titleText = snap?.busy_text || t('progress.thinking');
     activity = '';
     done = 0;
     total = 1;
@@ -536,6 +546,7 @@ function setConnVisual(state, text) {
 
 /* Sidebar Agent List */
 function renderAgentList(items) {
+  lastOverviewItems = items;
   const list = $('#agentList');
   const frag = document.createDocumentFragment();
   for (const a of items) {
@@ -546,7 +557,7 @@ function renderAgentList(items) {
     btn.setAttribute('role', 'option');
     btn.setAttribute('aria-selected', String(isAct));
     const dotCls = a.alert ? 'alert' : a.busy ? 'busy' : a.online ? 'online' : '';
-    const modelLine = a.model ? `${a.model}${a.effort ? ' · ' + a.effort : ''}` : a.desc;
+    const modelLine = a.model ? `${a.model}${a.effort ? ' · ' + a.effort : ''}` : agentDesc(a.id);
     btn.innerHTML = `
       <span class="avatar" data-agent="${a.id}">${a.short}</span>
       <div class="agent-item-body">
@@ -557,7 +568,7 @@ function renderAgentList(items) {
         <div class="agent-item-model"></div>
         <div class="agent-item-preview"></div>
       </div>`;
-    btn.querySelector('.agent-item-name').textContent = a.label;
+    btn.querySelector('.agent-item-name').textContent = agentLabel(a.id);
     btn.querySelector('.agent-item-model').textContent = modelLine;
     btn.querySelector('.agent-item-preview').textContent = a.preview || '';
     btn.onclick = () => {
@@ -600,9 +611,9 @@ async function refreshOverview() {
 function formatRelTime(ts) {
   if (!ts) return '';
   const diff = Math.max(0, Math.floor(Date.now() / 1000) - ts);
-  if (diff < 60) return '刚刚';
-  if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
+  if (diff < 60) return t('history.just_now');
+  if (diff < 3600) return t('history.min_ago', { n: Math.floor(diff / 60) });
+  if (diff < 86400) return t('history.hour_ago', { n: Math.floor(diff / 3600) });
   const d = new Date(ts * 1000);
   return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -726,19 +737,19 @@ function renderHistoryList(agentName, items) {
   const pinned = visible.filter(s => s.pinned);
   const regular = visible.filter(s => !s.pinned);
 
-  appendGroup('★ 常用置顶', pinned);
+  appendGroup(t('history.pinned'), pinned);
   for (const cat of HISTORY_CATEGORIES) {
-    appendGroup(cat, regular.filter(s => (s.category || '研发实验') === cat));
+    appendGroup(t('cat.' + cat), regular.filter(s => (s.category || '研发实验') === cat));
   }
   const other = regular.filter(s => !HISTORY_CATEGORIES.includes(s.category || '研发实验'));
-  appendGroup('其他', other);
+  appendGroup(t('history.other'), other);
 
   if (archived.length) {
     const det = document.createElement('details');
     det.className = 'history-archived';
     if (q) det.open = true;
     const sum = document.createElement('summary');
-    sum.textContent = `已归档 / 空与测试记录 (${archived.length})`;
+    sum.textContent = `${t('history.archived')} (${archived.length})`;
     const wrap = document.createElement('div');
     wrap.className = 'history-archived-list';
     for (const s of archived) wrap.append(buildHistoryItemEl(s, agentName));
@@ -888,7 +899,7 @@ function renderMarkdownInto(el, text) {
     const cp = document.createElement('button');
     cp.type = 'button';
     cp.className = 'code-copy';
-    cp.textContent = '复制';
+    cp.textContent = t('feed.copy');
     cp.onclick = () => copyText(rawText, cp);
     head.append(label, cp);
     pre.parentNode.insertBefore(box, pre);
@@ -900,7 +911,7 @@ async function copyText(text, btn) {
   try {
     await navigator.clipboard.writeText(text);
     const old = btn.textContent;
-    btn.textContent = '已复制 ✓';
+    btn.textContent = t('feed.copied');
     setTimeout(() => { btn.textContent = old; }, 1400);
   } catch {
     showToast('复制失败，请手动长按选择');
@@ -939,17 +950,17 @@ function renderSnapshot(snap) {
   const fhRst = snap.five_hour_reset_short || snap.five_hour_reset;
   const weeklyDetail = snap.weekly
     ? displayUsage(snap.weekly) + (wkRst ? ` (${wkRst})` : '')
-    : '未报告';
+    : t('stat.unreported');
   const fiveHourDetail = snap.five_hour
     ? displayUsage(snap.five_hour) + (fhRst ? ` (${fhRst})` : '')
     : null;
   const rows = [
-    ['模型', snap.model || '未报告'],
-    ['Effort', snap.effort || '未报告'],
-    ['上下文', displayUsage(snap.context)],
-    ['周额度', weeklyDetail],
+    [t('stat.model'), snap.model || t('stat.unreported')],
+    [t('stat.effort'), snap.effort || t('stat.unreported')],
+    [t('stat.context'), displayUsage(snap.context)],
+    [t('stat.weekly'), weeklyDetail],
   ];
-  if (fiveHourDetail) rows.push(['5小时', fiveHourDetail]);
+  if (fiveHourDetail) rows.push([t('stat.five_hour'), fiveHourDetail]);
   for (const [k, v] of rows) {
     const dt = document.createElement('dt');
     const dd = document.createElement('dd');
@@ -961,9 +972,9 @@ function renderSnapshot(snap) {
   // Live step progress card & connection indicator
   renderProgressCard(snap);
   if (snap.busy || pendingTurn) {
-    setConnVisual('busy', '执行中');
+    setConnVisual('busy', t('status.running'));
   } else if (connected) {
-    setConnVisual('ok', '已连接');
+    setConnVisual('ok', t('status.connected'));
   }
 
   // Alert banner
@@ -995,9 +1006,9 @@ function renderSnapshot(snap) {
     alertEl.hidden = true;
   }
 
-  // Messages diff check (include optimistic pending bubble & busy status text)
+  // Messages diff check (include optimistic pending bubble, language & busy status text)
   const pendingKey = pendingTurn ? `${pendingTurn.sentAt}:${pendingTurn.delivered ? 1 : 0}:${pendingTurn.text}` : '';
-  const sig = JSON.stringify(snap.messages) + '|' + (snap.truncated_count || 0) + '|' + Boolean(snap.busy) + '|' + (snap.busy_text || '') + '|' + formatted + '|' + (cachedHistory.get(current)?.length || 0) + '|' + pendingKey;
+  const sig = (window.DeskI18n?.lang || 'zh') + '|' + JSON.stringify(snap.messages) + '|' + (snap.truncated_count || 0) + '|' + Boolean(snap.busy) + '|' + (snap.busy_text || '') + '|' + formatted + '|' + (cachedHistory.get(current)?.length || 0) + '|' + pendingKey;
   if (sig === previousSig) return;
 
   const atBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 110;
@@ -1068,14 +1079,14 @@ function renderSnapshot(snap) {
       const done = planItem.steps.filter(s => s.status === 'done').length;
       const tot = planItem.steps.length;
       label.textContent = isTrailingLive
-        ? `执行步骤 ${done}/${tot}`
-        : `已完成 ${done}/${tot} 步骤`;
+        ? t('feed.pf_steps_live', { d: done, t: tot })
+        : t('feed.pf_steps_done', { d: done, t: tot });
     } else if (toolItems.length) {
       label.textContent = isTrailingLive
-        ? `正在执行 · 已完成 ${toolItems.length} 步`
-        : `已处理 ${toolItems.length} 个步骤`;
+        ? t('feed.pf_tools_live', { n: toolItems.length })
+        : t('feed.pf_tools_done', { n: toolItems.length });
     } else {
-      label.textContent = isTrailingLive ? '正在思考…' : '已思考过程';
+      label.textContent = isTrailingLive ? t('feed.pf_think_live') : t('feed.pf_think_done');
     }
 
     const sub = document.createElement('span');
@@ -1205,7 +1216,7 @@ function renderSnapshot(snap) {
           const cp = document.createElement('button');
           cp.type = 'button';
           cp.className = 'copy-msg-btn';
-          cp.textContent = '复制';
+          cp.textContent = t('feed.copy');
           cp.onclick = () => copyText(m.text, cp);
           head.append(auth, cp);
 
@@ -1264,10 +1275,10 @@ function renderSnapshot(snap) {
   if (showThinkingIndicator) {
     const thinkStatus = snap.busy_text
       || (pendingTurn && !snap.busy
-        ? (pendingTurn.delivered ? '已送达，等待思考响应' : '正在发送消息')
-        : '思考中');
+        ? (pendingTurn.delivered ? t('think.delivered_wait') : t('think.sending'))
+        : t('think.thinking'));
     descriptors.push({
-      sig: `thinking-live:${current}:${thinkStatus}`,
+      sig: `thinking-live:${current}:${window.DeskI18n?.lang || 'zh'}:${thinkStatus}`,
       build: () => {
         const row = document.createElement('div');
         row.className = 'thinking-live-row';
@@ -1294,7 +1305,7 @@ function renderSnapshot(snap) {
   if (!descriptors.length) {
     const recents = (cachedHistory.get(current) || []).filter(r => !r.archived).slice(0, 6);
     descriptors.push({
-      sig: `welcome:${current}:${recents.map(r => r.id + ':' + r.title).join(',')}`,
+      sig: `welcome:${current}:${window.DeskI18n?.lang || 'zh'}:${recents.map(r => r.id + ':' + r.title).join(',')}`,
       build: () => {
         const panel = document.createElement('div');
         panel.className = 'welcome-panel';
@@ -1302,14 +1313,14 @@ function renderSnapshot(snap) {
           <div class="welcome-head">
             <span class="avatar" data-agent="${current}">${info.short}</span>
             <div>
-              <div class="welcome-title">${info.label}</div>
-              <div class="welcome-sub">选择一条最近对话继续，或在下方直接发送新消息</div>
+              <div class="welcome-title">${agentLabel(current)}</div>
+              <div class="welcome-sub">${t('welcome.sub')}</div>
             </div>
           </div>`;
         if (recents.length) {
           const lbl = document.createElement('div');
           lbl.className = 'welcome-label';
-          lbl.innerHTML = '<span>最近聊天记录</span><span>点击直接恢复</span>';
+          lbl.innerHTML = `<span>${t('welcome.recent')}</span><span>${t('welcome.click_resume')}</span>`;
           const cards = document.createElement('div');
           cards.className = 'welcome-cards';
           for (const r of recents) {
@@ -1454,11 +1465,11 @@ async function switchAgent(name) {
   localStorage.setItem('desk.agent', current);
 
   const info = AGENT_MAP[current];
-  $('#title').textContent = info.label;
+  $('#title').textContent = agentLabel(current);
   $('#activeAvatar').textContent = info.short;
   $('#activeAvatar').setAttribute('data-agent', current);
-  $('#subtitle').textContent = '正在连接…';
-  input.placeholder = `发消息给 ${info.label}…`;
+  $('#subtitle').textContent = t('status.connecting') + '…';
+  input.placeholder = t('composer.send_ph', { label: agentLabel(current) });
   input.value = drafts.get(current) || '';
   autoResizeInput();
   renderQuickCommands(current);
@@ -2027,7 +2038,7 @@ function renderGroupList(items) {
   const box = $('#groupList');
   if (!box) return;
   if (!cachedGroups.length) {
-    box.innerHTML = '<div class="group-empty">点「+ 开会」召集内阁会议一起商讨</div>';
+    box.innerHTML = `<div class="group-empty">${t('cabinet.empty')}</div>`;
     return;
   }
   const frag = document.createDocumentFragment();
@@ -2165,7 +2176,7 @@ function renderGroupBars(grp) {
     const allBtn = document.createElement('button');
     allBtn.type = 'button';
     allBtn.className = 'gt-pill' + (allSelected ? ' active' : '');
-    allBtn.textContent = '全员';
+    allBtn.textContent = t('group.all');
     allBtn.onclick = () => {
       groupSelectedTargets = [...members];
       renderGroupBars(currentGroup);
@@ -2202,10 +2213,8 @@ function renderGroupBars(grp) {
 
   const modeBtn = $('#groupModeBtn');
   if (modeBtn) {
-    modeBtn.textContent = groupMode === 'sequential' ? '接力 ↻' : '并发 ⚡';
-    modeBtn.title = groupMode === 'sequential'
-      ? '接力模式：成员依次发言，后面的能看到前面刚说的内容（点击切换为并发）'
-      : '并发模式：选中成员同时独立发言，速度最快（点击切换为接力）';
+    modeBtn.textContent = groupMode === 'sequential' ? t('group.mode_relay') : t('group.mode_parallel');
+    modeBtn.title = t('group.mode_title');
   }
 }
 
@@ -2257,22 +2266,25 @@ function renderGroupSnapshot(grp) {
   if (viewMode !== 'group' || grp.id !== currentGroupId) return;
   currentGroup = grp;
 
-  $('#title').textContent = grp.title || '内阁会议';
+  $('#title').textContent = grp.title || t('cabinet.title');
   $('#activeAvatar').textContent = '阁';
   $('#activeAvatar').setAttribute('data-agent', 'group');
-  const mLabels = (grp.members || []).map(a => AGENT_MAP[a]?.label || a).join(' · ');
-  $('#subtitle').textContent = `${(grp.members || []).length} 位参会 · ${(grp.messages || []).length} 条发言`;
-  $('#statusWhisper').textContent = `内阁会议 · ${mLabels} · ${(groupMode === 'sequential' ? '接力议事' : '并发议事')}`;
-  input.placeholder = '向内阁成员提出议题或点名发言…';
+  const mLabels = (grp.members || []).map(a => agentLabel(a)).join(' · ');
+  $('#subtitle').textContent = t('group.subtitle', { m: (grp.members || []).length, c: (grp.messages || []).length });
+  $('#statusWhisper').textContent = t('group.whisper', {
+    members: mLabels,
+    mode: groupMode === 'sequential' ? t('group.mode_relay_txt') : t('group.mode_parallel_txt'),
+  });
+  input.placeholder = t('group.input_ph');
 
   renderGroupBars(grp);
   renderProgressCard(grp);
-  if (grp.busy) setConnVisual('busy', '议事中');
-  else setConnVisual('ok', '内阁在线');
+  if (grp.busy) setConnVisual('busy', t('status.cabinet_busy'));
+  else setConnVisual('ok', t('status.cabinet_live'));
   updateSendState();
 
   const msgs = grp.messages || [];
-  const sig = `grp:${grp.id}:${formatted ? 1 : 0}:${JSON.stringify(msgs)}`;
+  const sig = `grp:${window.DeskI18n?.lang || 'zh'}:${grp.id}:${formatted ? 1 : 0}:${JSON.stringify(msgs)}`;
   if (sig === previousSig) return;
 
   const atBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 110;
@@ -2355,12 +2367,12 @@ function renderGroupSnapshot(grp) {
             const disp = document.createElement('button');
             disp.type = 'button';
             disp.className = 'dispatch-msg-btn';
-            disp.textContent = '派发执行 ↗';
+            disp.textContent = t('group.dispatch_btn');
             disp.onclick = () => openDispatchModal(m.agent, m.text);
             const cp = document.createElement('button');
             cp.type = 'button';
             cp.className = 'copy-msg-btn';
-            cp.textContent = '复制';
+            cp.textContent = t('feed.copy');
             cp.onclick = () => copyText(m.text, cp);
             acts.append(disp, cp);
             head.append(auth, acts);
@@ -2660,9 +2672,9 @@ function renderGpuSnapshot(data) {
   }
   if (sumEl) {
     sumEl.innerHTML = `
-      <span class="gpu-sum-pill">在线 <b>${data.total_gpus || 0}</b> 张卡</span>
-      <span class="gpu-sum-pill ok">空闲 <b>${data.free_gpus || 0}</b> 张</span>
-      <span class="gpu-sum-pill mine">我的任务 <b>${data.mine_procs || 0}</b></span>`;
+      <span class="gpu-sum-pill">${t('gpu.online_gpus', { n: data.total_gpus || 0 })}</span>
+      <span class="gpu-sum-pill ok">${t('gpu.free_gpus', { n: data.free_gpus || 0 })}</span>
+      <span class="gpu-sum-pill mine">${t('gpu.my_jobs', { n: data.mine_procs || 0 })}</span>`;
   }
 
   const frag = document.createDocumentFragment();
@@ -2707,12 +2719,12 @@ function renderGpuSnapshot(data) {
           </div>
           <div class="gpu-bars">
             <div class="gpu-bar-item">
-              <span class="gpu-bar-lbl">算力</span>
+              <span class="gpu-bar-lbl">${t('gpu.util')}</span>
               <div class="gpu-bar-track"><div class="gpu-bar-fill ${gpuLevelClass(util)}" style="width:${util}%"></div></div>
               <span class="gpu-bar-val">${util}%</span>
             </div>
             <div class="gpu-bar-item">
-              <span class="gpu-bar-lbl">显存</span>
+              <span class="gpu-bar-lbl">${t('gpu.vram')}</span>
               <div class="gpu-bar-track"><div class="gpu-bar-fill ${gpuLevelClass(memPct)}" style="width:${memPct}%"></div></div>
               <span class="gpu-bar-val">${fmtGiB(g.mem_used)} / ${fmtGiB(g.mem_total)}</span>
             </div>
@@ -2732,7 +2744,7 @@ function renderGpuSnapshot(data) {
         } else {
           const idle = document.createElement('span');
           idle.className = 'gpu-proc-tag idle';
-          idle.textContent = '空闲';
+          idle.textContent = t('gpu.idle');
           procsWrap.append(idle);
         }
         row.append(procsWrap);
@@ -2913,10 +2925,10 @@ async function refreshWebPushUi() {
   const devs = notifyMeta.push_devices || [];
   if (devBox) {
     if (devs.length) {
-      devBox.textContent = `已订阅设备 (${devs.length})：` + devs.map(d => d.label).join('、');
+      devBox.textContent = t('notify.devices', { n: devs.length, list: devs.map(d => d.label).join(', ') });
       devBox.hidden = false;
     } else {
-      devBox.textContent = '当前尚未订阅任何浏览器设备';
+      devBox.textContent = t('notify.no_devices');
       devBox.hidden = false;
     }
   }
@@ -2924,7 +2936,7 @@ async function refreshWebPushUi() {
   if (isIosNonStandalone()) {
     if (iosGuide) iosGuide.hidden = false;
     btn.disabled = true;
-    btn.textContent = '请先添加到主屏幕';
+    btn.textContent = t('notify.wp_ios_btn');
     btn.className = 'tiny-btn';
     return;
   }
@@ -2932,29 +2944,29 @@ async function refreshWebPushUi() {
 
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     btn.disabled = true;
-    btn.textContent = '当前浏览器不支持';
+    btn.textContent = t('notify.wp_unsupported');
     btn.className = 'tiny-btn';
     return;
   }
 
   if (Notification.permission === 'denied') {
     btn.disabled = true;
-    btn.textContent = '通知权限已被拦截';
+    btn.textContent = t('notify.wp_denied');
     btn.className = 'tiny-btn';
-    if (subHint) subHint.textContent = '请在浏览器地址栏锁图标或系统通知设置中允许本网站通知后刷新。';
+    if (subHint) subHint.textContent = t('notify.wp_denied_hint');
     return;
   }
 
   const sub = await getCurrentPushSub();
   btn.disabled = false;
   if (sub) {
-    btn.textContent = '取消本机订阅';
+    btn.textContent = t('notify.wp_disable');
     btn.className = 'tiny-btn';
-    if (subHint) subHint.textContent = '✓ 本机已订阅原生系统推送（Chrome / iPhone 锁屏均有效）';
+    if (subHint) subHint.textContent = t('notify.wp_enabled_hint');
   } else {
-    btn.textContent = '开启本机通知';
+    btn.textContent = t('notify.wp_enable');
     btn.className = 'tiny-btn primary';
-    if (subHint) subHint.textContent = '零第三方、零实名，点右侧按钮即可接收本机系统弹窗通知';
+    if (subHint) subHint.textContent = t('notify.wp_disabled_hint');
   }
 }
 
@@ -3030,12 +3042,10 @@ function updateNotifyStateBanner() {
   if (!bar) return;
   const hasAny = (notifyMeta.push_count || 0) > 0 || (notifyMeta.channel !== 'webpush' && notifyMeta.has_target);
   const stateTxt = !hasAny
-    ? '点击下方「开启本机通知」即可在本机（Chrome / iPhone 主屏幕）收到弹窗'
+    ? t('notify.state_none')
     : notifyMeta.enabled
-      ? (notifyMeta.only_when_away
-          ? '已开启 · 当前你在网页前台（暂不打扰），切到后台/锁屏后自动推送'
-          : '已开启 · 任何状态均推送')
-      : '已关闭 · 不会发送推送';
+      ? (notifyMeta.only_when_away ? t('notify.state_on_away') : t('notify.state_on_all'))
+      : t('notify.state_off');
   bar.textContent = stateTxt;
 }
 
@@ -3064,9 +3074,7 @@ function updateNotifyBellVisual() {
   const active = Boolean(notifyMeta.enabled && hasAny);
   btn.classList.toggle('active', active);
   dot.hidden = !active;
-  btn.title = active
-    ? '离席消息推送已开启（你在网页前台时不打扰，离开后自动推送）'
-    : '消息推送未开启（点击设置）';
+  btn.title = active ? t('notify.bell_on') : t('notify.bell_off');
 }
 
 async function refreshNotifyMeta() {
@@ -3194,6 +3202,32 @@ function ensureAlive() {
 document.addEventListener('visibilitychange', ensureAlive);
 window.addEventListener('online', ensureAlive);
 window.addEventListener('pageshow', ensureAlive);
+
+/* Bilingual Language Switcher */
+if (window.DeskI18n) {
+  window.DeskI18n.applyStaticI18n();
+  if ($('#langBtn')) $('#langBtn').onclick = () => window.DeskI18n.toggle();
+  if ($('#drawerLangBtn')) $('#drawerLangBtn').onclick = () => window.DeskI18n.toggle();
+  window.addEventListener('desk:langchange', () => {
+    lastProgressSig = '';
+    previousSig = '';
+    if (lastOverviewItems) renderAgentList(lastOverviewItems);
+    renderGroupList(cachedGroups);
+    if (cachedHistory.has(current)) renderHistoryList(current, cachedHistory.get(current));
+    if (viewMode === 'group' && currentGroup) {
+      renderGroupSnapshot(currentGroup);
+    } else {
+      $('#title').textContent = agentLabel(current);
+      input.placeholder = t('composer.send_ph', { label: agentLabel(current) });
+      if (latest) renderSnapshot(latest);
+    }
+    updateNotifyBellVisual();
+    if ($('#notifyModal') && !$('#notifyModal').hidden) {
+      updateNotifyStateBanner();
+      refreshWebPushUi();
+    }
+  });
+}
 
 refreshGroups();
 switchAgent(current);
