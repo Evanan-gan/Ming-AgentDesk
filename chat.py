@@ -92,14 +92,11 @@ TOOL_LEAD_RE = re.compile(
 )
 WORKED_RE = re.compile(r"^\s*(Worked for\s+[^\n]+?)\s*$")
 BUSY_RE = re.compile(
-    r"(?:esc\s+to\s+(?:cancel|interrupt)|ctrl\+c\s+to\s+(?:cancel|stop|interrupt)|"
-    r"\b(?:Working|Thinking|Reasoning|Running|Streaming|Compacting|Searching|"
-    r"Reading|Writing|Editing|Analyzing|Planning|Evaluating|Generating|Loading)\b[^.\n]{0,30}(?:\.\.\.|…|·|\()|"
-    r"[○▸]\s*(?:Running|Thinking|Reasoning|Working|Reading|Editing|Searching|Planning)\b|"
-    r"\(\d+[ms]\s+\d*s?\s*[•·]|"
-    r"^\s*[✢✳✶✻✽]\s+(?!.*?\bdone\b)(?:[^\n]{1,40}(?:…|\.\.\.|\(\d+s))|"
-    r"[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⣾⣽⣻⢿⡿⣟⣯⣷]|"
-    r"^\s*[\u2801-\u28ff]\s+\S)",
+    r"(?:^\s*(?:[•●○▸\u2801-\u28ff]\s*)?(?:esc\s+to\s+(?:cancel|interrupt)|ctrl\+c\s+to\s+(?:cancel|stop|interrupt))\b|"
+    r"[•·]\s*esc\s+to\s+(?:cancel|interrupt)\b|"
+    r"^ ?[•●○▸]\s*(?:Working|Thinking|Reasoning|Running|Streaming|Compacting|Searching)\s*[.…·(]|"
+    r"^\s*[✢✳✶✻✽]\s+(?!.*?\bdone\b)(?:[^\n]{1,48}(?:…|\.\.\.|\(\d+s))|"
+    r"^ ?[\u2801-\u28ff]\s+\S)",
     re.I | re.M,
 )
 PROMPT_WAIT_RE = re.compile(
@@ -348,7 +345,7 @@ def _extract_meta(name, text, footer):
     }
 
 
-def _extract_live_steps(lines):
+def _extract_live_steps(lines, status_lines=None):
     """Parse live step checklist and current activity from the bottom of the tmux pane."""
     tail = lines[-45:]
     step_header_idx = None
@@ -388,15 +385,16 @@ def _extract_live_steps(lines):
                 st = "pending"
             items.append({"title": title[:120], "status": st})
 
-    # Also try to grab live activity line (e.g., "○ Running (...)" or "▸ Running ...")
+    # Also try to grab live activity line (e.g., "○ Running (...)" or "⣟ Reading file...")
+    # Restrict strictly to live status lines near the footer so finished prose is never matched.
     if not activity:
-        for ln in reversed(tail[-18:]):
-            s = ln.strip()
-            if not s or re.fullmatch(r"[─━═┄┈\s]+", s) or FOOTER_MARKER_RE.search(s):
+        act_scan = status_lines if status_lines is not None else tail[-6:]
+        for ln in reversed(act_scan):
+            if not ln.strip() or re.fullmatch(r"[─━═┄┈\s]+", ln) or FOOTER_MARKER_RE.search(ln):
                 continue
             m_act = re.match(
-                r"^[○●▸\u2801-\u28ff\s]*((?:Running|Working|Thinking|Reasoning|Searching|Reading|Writing|Editing|Compacting|Exploring|Planning|Analyzing|Evaluating|Generating|Loading)\b.*)$",
-                s,
+                r"^ ?[○●▸\u2801-\u28ff]+\s+((?:Running|Working|Thinking|Reasoning|Searching|Reading|Writing|Editing|Compacting|Exploring|Planning|Analyzing|Evaluating|Generating|Loading)\b.*)$",
+                ln,
                 re.I,
             )
             if m_act:
@@ -488,20 +486,21 @@ def _build_turn_steps(messages, busy, live_steps=None, activity=None):
     }
 
 
-def _extract_alert_and_busy(footer, tail_zone=""):
-    zone = (tail_zone or footer)
-    busy = bool(BUSY_RE.search(zone))
+def _extract_alert_and_busy(footer, tail_zone="", status_zone=""):
+    bzone = status_zone or footer
+    zone = tail_zone or footer
+    busy = bool(BUSY_RE.search(bzone))
     busy_text = None
     alert = None
 
-    compact_m = re.search(r"Compacting context\s*(\([^)]+\))?", zone, re.I)
-    queued = len(re.findall(r"^\s*↳\s+", zone, re.M))
+    compact_m = re.search(r"Compacting context\s*(\([^)]+\))?", bzone, re.I)
+    queued = len(re.findall(r"^\s*↳\s+", bzone, re.M))
     if compact_m:
         busy = True
         dur = f" {compact_m.group(1)}" if compact_m.group(1) else ""
         qtxt = f" · 已有 {queued} 条消息排队" if queued else ""
         busy_text = f"正在压缩上下文{dur}{qtxt}"
-    elif queued > 0 and re.search(r"Messages to be submitted", zone, re.I):
+    elif queued > 0 and re.search(r"Messages to be submitted", bzone, re.I):
         busy = True
         busy_text = f"正在执行中 · 已有 {queued} 条消息排队等待提交"
 
@@ -571,10 +570,16 @@ def parse_screen(name, text):
     footer = "\n".join(footer_lines)
 
     meta = _extract_meta(name, text, footer)
-    live_steps, live_activity = _extract_live_steps(lines)
+    pre_footer = [
+        l for l in lines[max(0, end - 8) : end]
+        if l.strip() and not re.fullmatch(r"[─━═┄┈\s]+", l)
+    ][-4:]
+    status_lines = pre_footer + footer_lines
+    status_zone = "\n".join(status_lines)
+    live_steps, live_activity = _extract_live_steps(lines, status_lines=status_lines)
     non_empty_lines = [l for l in lines if l.strip()]
     tail_zone = "\n".join(non_empty_lines[-24:])
-    busy, busy_text, alert = _extract_alert_and_busy(footer, tail_zone)
+    busy, busy_text, alert = _extract_alert_and_busy(footer, tail_zone, status_zone=status_zone)
     if live_steps and not busy:
         if any(it["status"] == "in_progress" for it in live_steps["items"]):
             busy = True
