@@ -679,7 +679,7 @@ async def group_dispatch_api(req):
 
 async def group_ws(req):
     gid = req.match_info["gid"]
-    if not same_origin(req):
+    if not same_origin(req, require_origin=True):
         raise web.HTTPForbidden()
     snap = await asyncio.to_thread(_build_snapshot, gid)
     if snap is None:

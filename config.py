@@ -3,6 +3,7 @@ import json
 import os
 import shlex
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent
 
@@ -101,8 +102,64 @@ def agent_command(name):
     return list(DEFAULT_AGENT_COMMANDS[name])
 
 
-def same_origin(req):
+def _build_allowed_hosts(host, port, public_url_env, extra_raw):
+    allowed = set()
+
+    def _add_host_port(h):
+        h = (h or "").strip().lower()
+        if not h or h in ("0.0.0.0", "::", "[::]", "*"):
+            return
+        if ":" in h and not h.startswith("["):
+            h = f"[{h}]"
+        allowed.add(f"{h}:{port}")
+        if port in (80, 443):
+            allowed.add(h)
+
+    for local_host in ("127.0.0.1", "localhost", "::1"):
+        _add_host_port(local_host)
+    _add_host_port(host)
+
+    if public_url_env:
+        parsed = urlsplit(public_url_env)
+        if parsed.netloc:
+            allowed.add(parsed.netloc.lower())
+
+    for item in (extra_raw or "").split(","):
+        entry = item.strip().lower()
+        if not entry or entry == "*":
+            continue
+        if "://" in entry:
+            entry = urlsplit(entry).netloc.lower()
+        else:
+            entry = entry.rstrip("/")
+        if entry:
+            allowed.add(entry)
+
+    return frozenset(allowed)
+
+
+ALLOWED_HOSTS = _build_allowed_hosts(
+    HOST,
+    PORT,
+    os.environ.get("DESK_PUBLIC_URL", "").strip(),
+    os.environ.get("DESK_ALLOWED_HOSTS", "").strip(),
+)
+
+
+def request_host(req):
+    """Return the normalized Host header if unique and in ALLOWED_HOSTS, else None."""
+    hosts = req.headers.getall("Host", [])
+    if len(hosts) != 1:
+        return None
+    host = hosts[0].strip().lower()
+    return host if host in ALLOWED_HOSTS else None
+
+
+def same_origin(req, *, require_origin=False):
+    host = request_host(req)
+    if not host:
+        return False
     origin = req.headers.get("Origin")
     if not origin:
-        return True
-    return origin in (f"http://{req.host}", f"https://{req.host}")
+        return not require_origin
+    return origin.strip().lower() in (f"http://{host}", f"https://{host}")

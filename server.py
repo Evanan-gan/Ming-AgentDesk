@@ -10,7 +10,7 @@ import termios
 
 from aiohttp import web, WSMsgType
 from chat import chat, chat_ws, overview, sessions_api, upload_api, TOOLS
-from config import HOST, PORT, PROJECT, ROOT, TMUX_SOCKET, same_origin
+from config import HOST, PORT, PROJECT, ROOT, TMUX_SOCKET, request_host, same_origin
 from groups import (
     group_detail_api,
     group_dispatch_api,
@@ -62,7 +62,7 @@ async def asset(req):
 
 async def terminal(req):
     name = req.match_info["name"]
-    if name not in TOOLS or not same_origin(req):
+    if name not in TOOLS or not same_origin(req, require_origin=True):
         raise web.HTTPForbidden()
     try:
         init_cols = max(20, min(500, int(req.query.get("cols", "110"))))
@@ -153,7 +153,14 @@ async def terminal(req):
     return ws
 
 
-app = web.Application(client_max_size=120 * 1024 * 1024)
+@web.middleware
+async def host_guard_middleware(req, handler):
+    if not request_host(req):
+        raise web.HTTPForbidden(text="Forbidden host")
+    return await handler(req)
+
+
+app = web.Application(client_max_size=120 * 1024 * 1024, middlewares=[host_guard_middleware])
 for path in FILES:
     app.router.add_get(path, asset)
 app.router.add_get("/api/overview", overview)

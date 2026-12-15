@@ -1146,7 +1146,7 @@ async def chat(req):
 async def chat_ws(req):
     """Real-time WebSocket stream pushing parsed chat snapshots whenever tmux or JSONL changes."""
     name = req.match_info["name"]
-    if name not in TOOLS or not same_origin(req):
+    if name not in TOOLS or not same_origin(req, require_origin=True):
         raise web.HTTPForbidden()
     try:
         limit = max(20, min(600, int(req.query.get("limit", "80"))))

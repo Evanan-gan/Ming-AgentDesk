@@ -263,7 +263,7 @@ async def collect_gpu_snapshot(active_procs):
 
 async def gpu_ws(req):
     """On-demand GPU monitor WebSocket; stops immediately when client disconnects."""
-    if not same_origin(req):
+    if not same_origin(req, require_origin=True):
         raise web.HTTPForbidden()
     ws = web.WebSocketResponse(heartbeat=20, max_msg_size=16384)
     await ws.prepare(req)
