@@ -72,9 +72,11 @@ async def terminal(req):
     ws = web.WebSocketResponse(heartbeat=25, max_msg_size=65536)
     await ws.prepare(req)
 
-    # Enable mouse/touch scroll and full-bleed viewport sizing (clearing any manual size lock)
+    # Enable mouse/touch scroll, hide bottom status chrome, and fill 100% of browser viewport
     for opt in (
         ("set-option", "-g", "mouse", "on"),
+        ("set-option", "-g", "status", "off"),
+        ("set-option", "-t", name, "status", "off"),
         ("set-option", "-g", "history-limit", "10000"),
         ("set-option", "-g", "window-size", "latest"),
         ("set-window-option", "-g", "aggressive-resize", "on"),
@@ -91,12 +93,17 @@ async def terminal(req):
     master, slave = os.openpty()
     fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", init_rows, init_cols, 0, 0))
     cmd = ["tmux", "-L", TMUX_SOCKET, "new-session", "-A", "-s", name, "-c", str(PROJECT), *TOOLS[name]]
+    def _attach_ctty():
+        # Make slave the controlling TTY so kernel TIOCSWINSZ delivers SIGWINCH to tmux on every live resize
+        os.setsid()
+        fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
     proc = subprocess.Popen(
         cmd,
         stdin=slave,
         stdout=slave,
         stderr=slave,
-        start_new_session=True,
+        preexec_fn=_attach_ctty,
         env={**os.environ, "TERM": "xterm-256color"},
     )
     os.close(slave)
@@ -127,6 +134,11 @@ async def terminal(req):
             if "size" in packet:
                 cols, rows = [max(20, min(500, int(n))) for n in packet["size"]]
                 fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+                if proc.poll() is None:
+                    try:
+                        proc.send_signal(signal.SIGWINCH)
+                    except OSError:
+                        pass
             elif isinstance(packet.get("input"), str):
                 await asyncio.to_thread(os.write, master, packet["input"].encode())
     finally:

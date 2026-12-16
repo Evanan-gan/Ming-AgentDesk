@@ -1815,6 +1815,8 @@ const RAW_KEYS = {
   ShiftTab: '\x1b[Z',
   Up: '\x1b[A',
   Down: '\x1b[B',
+  Left: '\x1b[D',
+  Right: '\x1b[C',
   PageUp: '\x1b[5~',
   PageDown: '\x1b[6~',
   Enter: '\r',
@@ -1844,6 +1846,7 @@ function applyTermFit(forceSend = false) {
   const host = $('#terminal');
   if (!host || host.clientWidth < 40 || host.clientHeight < 40) return;
   fit.fit();
+  terminal.scrollToBottom();
   updateTermSizeBadge();
   const key = `${terminal.cols}x${terminal.rows}`;
   if (forceSend || key !== lastSentTermSize) {
@@ -1989,6 +1992,7 @@ async function setRawMode(value) {
   if (!rawMode || epoch !== id) return;
   terminal.reset();
   fit.fit();
+  terminal.scrollToBottom();
   updateTermSizeBadge();
   const initCols = Math.max(20, terminal.cols || 110);
   const initRows = Math.max(8, terminal.rows || 36);
@@ -1998,19 +2002,30 @@ async function setRawMode(value) {
   const s = new WebSocket(`${proto}${location.host}/terminal/${current}?cols=${initCols}&rows=${initRows}`);
   termWs = s;
   s.binaryType = 'arraybuffer';
-  s.onopen = () => {
-    if (termWs === s) {
-      applyTermFit(true);
-      setTimeout(() => { if (termWs === s) applyTermFit(false); }, 240);
-      terminal.focus();
-    }
-  };
   s.onmessage = e => {
     if (termWs === s) terminal.write(new Uint8Array(e.data));
   };
   s.onclose = () => {
     if (termWs === s) showToast('终端连接已断开，点「重连」恢复', 3500);
   };
+  const isTouchDevice = matchMedia('(pointer: coarse)').matches;
+  await new Promise(resolve => {
+    let settled = false;
+    const done = () => { if (!settled) { settled = true; resolve(); } };
+    const timer = setTimeout(done, 1200);
+    s.onopen = () => {
+      if (termWs === s) {
+        applyTermFit(true);
+        setTimeout(() => { if (termWs === s) applyTermFit(true); }, 140);
+        setTimeout(() => { if (termWs === s) applyTermFit(false); }, 380);
+        // On touch devices, avoid auto-focusing xterm so the soft keyboard doesn't cover bottom menus (/model)
+        if (!isTouchDevice) terminal.focus();
+      }
+      clearTimeout(timer);
+      setTimeout(done, 120);
+    };
+    s.onerror = () => { clearTimeout(timer); done(); };
+  });
 }
 
 new ResizeObserver(() => resizeTerm(false)).observe($('#terminal'));
@@ -3051,9 +3066,34 @@ function updateNotifyStateBanner() {
   bar.textContent = stateTxt;
 }
 
-function sendPresence(visible) {
-  const payload = JSON.stringify({ client_id: clientId, visible: Boolean(visible) });
+const PRESENCE_IDLE_MS = 15 * 60 * 1000;
+let lastUserInteractAt = Date.now();
+let lastSentPresence = null;
+
+function markUserInteract() {
+  const now = Date.now();
+  const wasIdle = (now - lastUserInteractAt) >= PRESENCE_IDLE_MS;
+  lastUserInteractAt = now;
+  if (wasIdle && document.visibilityState === 'visible') {
+    sendPresence(true);
+  }
+}
+
+function isClientForeground() {
+  if (document.visibilityState !== 'visible') return false;
+  if (document.hasFocus()) return true;
+  return (Date.now() - lastUserInteractAt) < PRESENCE_IDLE_MS;
+}
+
+function sendPresence(visible, useBeacon = false) {
+  const flag = Boolean(visible);
+  lastSentPresence = flag;
+  const payload = JSON.stringify({ client_id: clientId, visible: flag });
   try {
+    if (useBeacon && navigator.sendBeacon) {
+      const blob = new Blob([payload], { type: 'application/json' });
+      if (navigator.sendBeacon('/api/presence', blob)) return;
+    }
     fetch('/api/presence', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -3064,8 +3104,7 @@ function sendPresence(visible) {
 }
 
 function syncPresence() {
-  const active = document.visibilityState === 'visible' && document.hasFocus();
-  sendPresence(active);
+  sendPresence(isClientForeground());
 }
 
 function updateNotifyBellVisual() {
@@ -3157,12 +3196,26 @@ if ($('#notifyTestBtn')) {
   };
 }
 
-window.addEventListener('focus', syncPresence);
-window.addEventListener('blur', () => sendPresence(false));
-document.addEventListener('visibilitychange', syncPresence);
-window.addEventListener('pagehide', () => sendPresence(false));
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => {
+  window.addEventListener(ev, markUserInteract, { passive: true });
+});
+window.addEventListener('focus', () => { lastUserInteractAt = Date.now(); syncPresence(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    lastUserInteractAt = Date.now();
+    sendPresence(true);
+  } else {
+    sendPresence(false, true);
+  }
+});
+window.addEventListener('pagehide', () => sendPresence(false, true));
+window.addEventListener('beforeunload', () => sendPresence(false, true));
 syncPresence();
-setInterval(() => { if (document.visibilityState === 'visible' && document.hasFocus()) sendPresence(true); }, 15000);
+setInterval(() => {
+  const fg = isClientForeground();
+  if (fg) sendPresence(true);
+  else if (lastSentPresence === true) sendPresence(false);
+}, 15000);
 ensureServiceWorker();
 refreshNotifyMeta();
 

@@ -154,11 +154,13 @@ Hand this repo to your Claude Code, Codex, or Antigravity and tell it:
 
 ## Optional Remote Access Ideas
 
-By default, Ming AgentDesk listens only on `127.0.0.1`. If you want mobile / work-from-anywhere access, have your agent configure one of these standard patterns on your own machine:
+By default, Ming AgentDesk listens **only on `127.0.0.1`** and enforces a strict `Host` allowlist + WebSocket `Origin` check (preventing DNS rebinding attacks). If you want laptop or mobile access:
 
-1. **Tailscale / ZeroTier**: Put your phone and workstation on the same private mesh network and expose `127.0.0.1:18766` via Tailscale Serve (automatic HTTPS).
-2. **SSH Port Forwarding**: `ssh -L 18766:127.0.0.1:18766 your-workstation` for instant laptop access.
-3. **Cloudflare Tunnel + Cloudflare Access**: Front the local port with Zero Trust email/JWT authentication so you can install it as a PWA on iOS/Android.
+1. **SSH Local Port Forwarding (Recommended — zero public exposure, ideal for shared/lab servers)**:
+   - Laptop: `ssh -N -L 18766:127.0.0.1:18766 your-workstation`, then open `http://127.0.0.1:18766`.
+   - Mobile (iOS/Android): configure a Local Port Forwarding rule (`127.0.0.1:18766 -> 127.0.0.1:18766`) in your SSH client (e.g. Termius / Secure ShellFish / WebSSH) with SSH key authentication, then open `http://127.0.0.1:18766` in Safari/Chrome.
+2. **Tailscale Serve (Personal single-user tailnet)**: Expose `127.0.0.1:18766` privately over your own tailnet with automatic HTTPS (set `DESK_PUBLIC_URL` or `DESK_ALLOWED_HOSTS` in `.env`).
+3. **Reverse Proxy + Zero Trust Auth (Personal servers only)**: Front the local port with Cloudflare Access / OAuth2 Proxy and set `DESK_PUBLIC_URL` in `.env`. Avoid public outbound tunnels on shared or multi-user lab servers.
 
 > **Security Warning**: Never bind `DESK_HOST=0.0.0.0` directly to the public internet without authentication — this workspace has full access to your local terminal and agent CLIs.
 

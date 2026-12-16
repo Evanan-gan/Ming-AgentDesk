@@ -632,6 +632,27 @@ def _read_codex_transcript(path):
                 if extracted:
                     rate_meta.update(extracted)
                 continue
+            if t == "event_msg" and pl.get("type") == "task_complete":
+                err = pl.get("error")
+                if err and not pl.get("last_agent_message"):
+                    raw_msg = err.get("message") if isinstance(err, dict) else str(err)
+                    err_text = str(raw_msg or "").strip()
+                    try:
+                        parsed_err = json.loads(err_text)
+                        if isinstance(parsed_err, dict):
+                            inner = parsed_err.get("error")
+                            if isinstance(inner, dict) and inner.get("message"):
+                                err_text = str(inner["message"]).strip()
+                            elif parsed_err.get("message"):
+                                err_text = str(parsed_err["message"]).strip()
+                    except Exception:
+                        pass
+                    if err_text:
+                        hint = ""
+                        if "exceeds the available context size" in err_text.lower():
+                            hint = "\n\n💡 提示：当前会话上下文已超出所选模型上限，可运行 `/compact` 压缩、通过 `/model` 切换更大上下文模型，或用 `/new` 开启新会话。"
+                        messages.append({"role": "assistant", "text": f"⚠️ **请求失败**：`{err_text}`{hint}"})
+                continue
             if t != "response_item":
                 continue
             pt = pl.get("type")

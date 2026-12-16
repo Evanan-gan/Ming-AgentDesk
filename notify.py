@@ -33,13 +33,16 @@ DEFAULT_CONFIG = {
     "target": "",
     "min_busy_sec": 20,
     "only_when_away": True,
-    "cooldown_sec": 25,
+    "cooldown_sec": 60,
     "desk_url": PUBLIC_URL,
 }
 
 _CLIENTS = {}
+_LAST_USER_ACTION_TS = 0.0
 _LAST_SENT_BY_KEY = {}
 _AGENT_STATE = {}
+_PRESENCE_TTL = 55.0
+_ACTION_GRACE_SEC = 30.0
 
 
 def load_config():
@@ -91,6 +94,11 @@ def save_config(patch):
     return cfg
 
 
+def note_user_activity():
+    global _LAST_USER_ACTION_TS
+    _LAST_USER_ACTION_TS = time.time()
+
+
 def update_presence(client_id, visible):
     now = time.time()
     cid = str(client_id or "").strip()[:64]
@@ -100,17 +108,21 @@ def update_presence(client_id, visible):
         _CLIENTS[cid] = {"visible": True, "ts": now}
     else:
         _CLIENTS.pop(cid, None)
-    stale = [k for k, v in _CLIENTS.items() if (now - v["ts"]) > 35.0]
+    stale = [k for k, v in _CLIENTS.items() if (now - v["ts"]) > _PRESENCE_TTL]
     for k in stale:
         _CLIENTS.pop(k, None)
 
 
 def is_user_in_foreground():
     now = time.time()
-    stale = [k for k, v in _CLIENTS.items() if (now - v["ts"]) > 35.0]
+    stale = [k for k, v in _CLIENTS.items() if (now - v["ts"]) > _PRESENCE_TTL]
     for k in stale:
         _CLIENTS.pop(k, None)
-    return any(v.get("visible") for v in _CLIENTS.values())
+    if any(v.get("visible") for v in _CLIENTS.values()):
+        return True
+    if _LAST_USER_ACTION_TS and (now - _LAST_USER_ACTION_TS) < _ACTION_GRACE_SEC:
+        return True
+    return False
 
 
 def _mask_secret(val):
@@ -295,18 +307,25 @@ async def _poll_once(initialized):
             _AGENT_STATE[name] = {
                 "busy": busy,
                 "busy_since": now if busy else None,
+                "last_busy_dur": 0.0,
+                "idle_ticks": 0 if busy else 2,
                 "last_assist_sig": assist_sig,
                 "last_alert_kind": alert_kind,
             }
             continue
 
         was_busy = st["busy"]
-        busy_dur = 0.0
         if busy and not was_busy:
             st["busy_since"] = now
-        elif not busy and was_busy and st.get("busy_since"):
-            busy_dur = now - st["busy_since"]
-            st["busy_since"] = None
+            st["last_busy_dur"] = 0.0
+            st["idle_ticks"] = 0
+        elif busy:
+            st["idle_ticks"] = 0
+        else:
+            if was_busy and st.get("busy_since"):
+                st["last_busy_dur"] = now - st["busy_since"]
+                st["busy_since"] = None
+            st["idle_ticks"] = st.get("idle_ticks", 0) + 1
         st["busy"] = busy
 
         if not initialized:
@@ -325,8 +344,11 @@ async def _poll_once(initialized):
         if not alert_kind:
             st["last_alert_kind"] = ""
 
-        if not busy and assist_sig and assist_sig != st["last_assist_sig"]:
+        # Require 2 consecutive idle polls (~8s) to avoid false notifications during brief mid-turn tool flickers
+        if not busy and st["idle_ticks"] >= 2 and assist_sig and assist_sig != st["last_assist_sig"]:
             st["last_assist_sig"] = assist_sig
+            busy_dur = float(st.get("last_busy_dur") or 0.0)
+            st["last_busy_dur"] = 0.0
             sess_title = snap.get("session_title") or "当前会话"
             snippet = _clean_snippet(last_assist.get("text", ""), 260)
             if has_options:
@@ -334,14 +356,14 @@ async def _poll_once(initialized):
                 await send_notification(
                     f"等你拍板 · {badge}",
                     f"**会话**：{sess_title}\n**选项**：{opts}\n\n{snippet}",
-                    key=f"opt:{name}",
+                    key=f"agent:{name}",
                 )
             elif busy_dur >= cfg["min_busy_sec"]:
                 dur_str = f"{int(round(busy_dur))}s" if busy_dur < 120 else f"{busy_dur / 60:.1f} 分钟"
                 await send_notification(
                     f"任务完成 · {badge}（耗时 {dur_str}）",
                     f"**会话**：{sess_title}\n\n{snippet}",
-                    key=f"done:{name}",
+                    key=f"agent:{name}",
                 )
 
 

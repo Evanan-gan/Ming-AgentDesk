@@ -68,7 +68,15 @@ cp .env.example .env
 python3 server.py
 ```
 
-浏览器打开 `http://127.0.0.1:18766` 即可使用。也可以直接把本仓库交给你的 Agent，让它按 [skills/ming-agentdesk-setup/SKILL.md](./skills/ming-agentdesk-setup/SKILL.md) 帮你自动配环境、定制角色、在 `.env` 里配置多台 `DESK_GPU_NODES` 显卡节点，或接入 Tailscale / SSH / Cloudflare Tunnel 实现远程访问与 iPhone PWA 推送。
+浏览器打开 `http://127.0.0.1:18766` 即可使用（内置严格 `Host` 白名单与 WebSocket `Origin` 校验，防 DNS Rebinding 攻击）。
+
+> **安全远程访问建议（推荐 SSH 本地端口转发）**：
+> - 尤其是实验室/多人共享服务器，**不建议挂公网隧道**，请保持服务仅监听 `127.0.0.1:18766`，通过 SSH 私钥本地端口转发访问：
+>   - 电脑端：`ssh -N -L 18766:127.0.0.1:18766 your-server`，浏览器打开 `http://127.0.0.1:18766`；
+>   - 手机端：在 Termius / Secure ShellFish / WebSSH 中配一条 Local Port Forwarding（`127.0.0.1:18766 -> 127.0.0.1:18766`），Safari 打开 `http://127.0.0.1:18766` 并添加到主屏幕即可。
+> - 个人独享机器如需远程 HTTPS / iPhone PWA 推送，可配合 Tailscale Serve 或反向代理，并在 `.env` 中设置 `DESK_PUBLIC_URL` / `DESK_ALLOWED_HOSTS`。
+>
+> 也可以直接把本仓库交给你的 Agent，让它按 [skills/ming-agentdesk-setup/SKILL.md](./skills/ming-agentdesk-setup/SKILL.md) 帮你自动配环境、定制角色或在 `.env` 里配置 `DESK_GPU_NODES` 显卡节点。
 
 > **iPhone 推送提示**：iOS 16.4+ Safari 支持标准 Web Push，需通过 HTTPS 访问后先点底栏「分享 → 添加到主屏幕」，再从主屏幕图标打开工作台，点右上角铃铛「开启本机通知」即可接收锁屏弹窗。
 

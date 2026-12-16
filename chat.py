@@ -58,6 +58,8 @@ ALLOWED_KEYS = {
     "Enter": ("Enter",),
     "Up": ("Up",),
     "Down": ("Down",),
+    "Left": ("Left",),
+    "Right": ("Right",),
     "Tab": ("Tab",),
     "ShiftTab": ("BTab",),
     "CtrlC": ("C-c",),
@@ -864,10 +866,17 @@ async def _ensure_submitted(name, target, msg):
         return
     prompt_ch = {"codex": "›", "qwen": "›", "claude": "❯", "antigravity": ">"}[name]
     prompt_re = re.compile(r"^\s*" + re.escape(prompt_ch) + r"[\s\u00a0]+(.*)$")
+    is_slash = msg.lstrip().startswith("/")
     for delay in (0.25, 0.55):
         await asyncio.sleep(delay)
         probe_rc, probe_scr, _ = await tmux("capture-pane", "-p", "-J", "-S", "-20", "-t", target)
         if probe_rc:
+            return
+        if is_slash and re.search(
+            r"Select\s+model|Esc\s+to\s+(?:cancel|close|exit)|Enter\s+to\s+(?:select|confirm)|↑.*↓",
+            probe_scr,
+            re.I,
+        ):
             return
         non_empty = [ln for ln in probe_scr.splitlines() if ln.strip()][-12:]
         stuck = False
@@ -1090,6 +1099,11 @@ async def chat(req):
                 ACTIVE_SESSION_IDS[name] = sid
                 _save_active_sessions()
         elif action == "send":
+            try:
+                from notify import note_user_activity
+                note_user_activity()
+            except Exception:
+                pass
             msg = packet.get("text")
             if isinstance(msg, str):
                 msg = msg.replace("\r\n", "\n").replace("\r", "\n")
