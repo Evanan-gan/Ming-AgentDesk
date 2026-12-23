@@ -4,13 +4,23 @@
 
 # Ming AgentDesk
 
-**大明王朝风格的多 Agent 协作与「内阁会议」轻量化工作台**
+**开源科研全链路协作工作台**
 
-*内阁议事定方案，六部单聊各自干。*
+*多 Agent 开会讨论 → 单 Agent 执行 → 论文库审改 → 助理中心盯实验查新论文 → 日程管截稿*
 
-[English](./README.md) | **中文文档**
+[![Agent 自动部署指南](https://img.shields.io/badge/AI_Agents-AGENT__GUIDE.md-007aff?style=flat)](./AGENT_GUIDE.md) · [English](./README.md) | **中文文档**
+
+<br/>
+
+![Ming AgentDesk 科研全链路演示](./assets/demo-tour.gif)
+
+*16 秒全链路演示：内阁多 Agent 议事 → 单 Agent 执行 → 论文库审改 → 私人助理中心 → 科研日程管理 → 按需多机 GPU 监控。*
 
 </div>
+
+---
+
+> **🤖 一句话让你的 Agent 自动部署**：直接把本仓库丢给你的 Claude Code / Codex / Antigravity，说一句 *「按 [AGENT_GUIDE.md](./AGENT_GUIDE.md) 帮我在这台机器部署 Ming AgentDesk」* 即可自动完成安装、`.env` 配置与自检。
 
 ---
 

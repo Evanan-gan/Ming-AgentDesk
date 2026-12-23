@@ -4,13 +4,23 @@
 
 # Ming AgentDesk
 
-**A lightweight Multi-Agent Collaboration & Imperial Cabinet Meeting Workspace**
+**An Open-Source End-to-End Research Collaboration Workspace**
 
-*Deliberate together in the Grand Secretariat. Dispatch and execute in the Six Ministries.*
+*Multi-Agent Cabinet Meetings → Solo Agent Execution → Academic Paper Studio → Personal Assistant Hub → Research Calendar & Deadlines*
 
-**English** | [中文文档](./README_CN.md)
+[![Agent Guide](https://img.shields.io/badge/AI_Agents-AGENT__GUIDE.md-007aff?style=flat)](./AGENT_GUIDE.md) · **English** | [中文文档](./README_CN.md)
+
+<br/>
+
+![Ming AgentDesk End-to-End Research Workflow Tour](./assets/demo-tour.gif)
+
+*16-second end-to-end tour: Multi-Agent Cabinet Meeting → Solo Execution → Paper Studio → Assistant Hub → Research Calendar → GPU Monitor.*
 
 </div>
+
+---
+
+> **🤖 One-Prompt Deployment for Your AI Agent**: Hand this repository to your Claude Code, Codex CLI, or Antigravity and say: *"Deploy Ming AgentDesk on this machine following [AGENT_GUIDE.md](./AGENT_GUIDE.md)."*
 
 ---
 
