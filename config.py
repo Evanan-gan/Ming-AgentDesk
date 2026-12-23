@@ -35,6 +35,28 @@ TMUX_SOCKET = os.environ.get("DESK_TMUX_SOCKET", "ming-agentdesk").strip() or "m
 _proj_env = os.environ.get("DESK_PROJECT", "").strip()
 PROJECT = Path(_proj_env).expanduser().resolve() if _proj_env else Path.cwd().resolve()
 
+_papers_env = os.environ.get("DESK_PAPERS_DIR", "").strip()
+PAPERS_DIR = Path(_papers_env).expanduser().resolve() if _papers_env else (PROJECT / "papers").resolve()
+
+_data_env = os.environ.get("DESK_DATA_DIR", "").strip()
+DATA_DIR = Path(_data_env).expanduser().resolve() if _data_env else (ROOT / "data").resolve()
+
+
+def _load_hub_hosts():
+    raw = os.environ.get("DESK_HUB_HOSTS", "").strip()
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, dict):
+            return parsed
+    except Exception:
+        pass
+    return {}
+
+
+HUB_HOSTS = _load_hub_hosts()
+
 PUBLIC_URL = os.environ.get("DESK_PUBLIC_URL", "").strip() or f"http://{HOST}:{PORT}"
 VAPID_SUBJECT = os.environ.get("DESK_VAPID_SUBJECT", "").strip() or "mailto:admin@localhost"
 

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#060708" media="(prefers-color-scheme: dark)">
+  <title>助理中心 · Ming AgentDesk</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/fonts.css?v=1">
+  <link rel="stylesheet" href="/calendar.css?v=7">
+  <link rel="stylesheet" href="/hub.css?v=4">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('desk_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = t;
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body>
+<div class="cal-app hub-app">
+  <div class="scrim" id="scrim" hidden></div>
+
+  <aside class="side" id="side" aria-label="助理导航">
+    <div class="side-head">
+      <a class="back-link" href="/" title="回到对话">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        工作台
+      </a>
+      <span class="side-sep">/</span>
+      <span class="side-brand"><i class="dot"></i>助理中心</span>
+      <button class="icon-btn mobile-only" id="closeSide" type="button" aria-label="关闭">✕</button>
+    </div>
+    <div class="side-scroll">
+      <nav class="hub-nav" id="hubNav"></nav>
+      <section class="side-sec">
+        <div class="sec-title">外出模式</div>
+        <div class="away-box" id="awayBox"></div>
+      </section>
+      <section class="side-sec">
+        <div class="sec-title">快捷入口</div>
+        <a class="quick" href="/calendar"><span>日程</span><kbd>/calendar</kbd></a>
+        <a class="quick" href="/papers"><span>论文库</span><kbd>/papers</kbd></a>
+        <a class="quick" href="/"><span>Agent 对话</span><kbd>/</kbd></a>
+      </section>
+      <section class="side-sec">
+        <div class="sec-title">后台任务</div>
+        <div class="jobs" id="jobs"></div>
+      </section>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="bar">
+      <div class="bar-left">
+        <button class="icon-btn mobile-only" id="menuBtn" type="button" aria-label="菜单">
+          <svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+        <h1 class="range-title" id="pageTitle">总览</h1>
+      </div>
+      <div class="bar-right">
+        <button class="btn" id="refreshBtn" type="button" title="立即刷新">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="vertical-align:-2px"><path d="M13 7a5 5 0 1 0-1.5 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M13 3v4H9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="desktop-only">刷新</span>
+        </button>
+        <a class="icon-btn desktop-only" href="/calendar" title="日程" aria-label="日程">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+        </a>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="切换主题">☾</button>
+      </div>
+    </header>
+    <div class="tabs mobile-only-flex" id="tabsM" role="tablist"></div>
+    <div class="hub-view" id="view"></div>
+  </main>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script src="/hub.js?v=5"></script>
+</body>
+</html>

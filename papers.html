@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#060708" media="(prefers-color-scheme: dark)">
+  <title>论文 · Ming AgentDesk</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="stylesheet" href="/fonts.css?v=1">
+  <link rel="stylesheet" href="/katex/katex.min.css">
+  <link rel="stylesheet" href="/papers.css?v=22">
+</head>
+<body>
+  <div class="paper-app">
+    <div id="sidebarMask" class="sidebar-mask" hidden></div>
+
+    <!-- Left Sidebar: Papers (top) + Four-Review Scores (bottom) -->
+    <aside id="paperSidebar" class="paper-sidebar" aria-label="论文列表与审稿打分">
+      <div class="ps-head">
+        <a href="/" class="back-desk-btn" title="返回工作台">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 18l-6-6 6-6"/>
+          </svg>
+          <span>工作台</span>
+        </a>
+        <span class="ps-divider">/</span>
+        <div class="ps-brand">论文库</div>
+        <button id="closeSidebarBtn" class="icon-btn mobile-only" type="button" aria-label="关闭侧栏">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Top: Papers List -->
+      <div class="ps-papers-wrap">
+        <div class="ps-section-title">
+          <span>论文</span>
+          <span id="paperCountBadge" class="ps-count">0</span>
+        </div>
+        <div id="paperList" class="paper-list" role="listbox" aria-label="选择论文">
+          <div class="ps-loading">加载中…</div>
+        </div>
+      </div>
+
+      <!-- Bottom: Four-Review Panel -->
+      <div class="ps-review-wrap" id="fourReviewPanel">
+        <div class="ps-section-title">
+          <span>Four-Review</span>
+          <select id="reviewRoundSelect" class="round-select" hidden aria-label="选择审稿轮次"></select>
+        </div>
+        <div id="fourReviewBody" class="review-body">
+          <div class="review-empty">选择一篇论文查看审稿打分</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="paper-main">
+      <!-- Top Header -->
+      <header class="paper-topbar">
+        <div class="pt-left">
+          <button id="openSidebarBtn" class="icon-btn mobile-only" type="button" aria-label="打开论文列表">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M4 7h16M4 12h16M4 17h12"/>
+            </svg>
+          </button>
+          <div class="pt-paper-meta">
+            <span id="activePaperName" class="pt-paper-name">—</span>
+            <select id="versionSelect" class="ver-select" aria-label="选择版本"></select>
+            <span id="activeVenueTag" class="venue-text" hidden></span>
+          </div>
+        </div>
+
+        <div class="pt-center">
+          <div class="mode-switch" role="tablist" aria-label="视图模式">
+            <button id="modeReadBtn" type="button" role="tab" aria-pressed="true">阅读</button>
+            <button id="modeEditBtn" type="button" role="tab" aria-pressed="false">源码</button>
+            <button id="modePdfBtn" type="button" role="tab" aria-pressed="false">PDF</button>
+          </div>
+        </div>
+
+        <div class="pt-right">
+          <a class="icon-btn" href="/calendar" title="日程" aria-label="日程">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.2" fill="currentColor" stroke="none"/></svg>
+          </a>
+          <button id="searchBtn" class="icon-btn" type="button" title="全文与数字快查 (Ctrl+K)" aria-label="搜索">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>
+            </svg>
+          </button>
+          <button id="historyDiffBtn" class="icon-btn" type="button" title="历史备份与 Diff" aria-label="历史 Diff">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>
+            </svg>
+          </button>
+          <a id="responseBtn" class="tool-btn" href="#" target="_blank" rel="noopener" hidden title="打开审稿回复信">回复信</a>
+
+          <div class="layout-popover-wrap">
+            <button id="layoutBtn" class="tool-btn" type="button" title="排版设置">Aa</button>
+            <div id="layoutPopover" class="layout-popover" hidden>
+              <div class="lp-row">
+                <span class="lp-label">字体</span>
+                <div class="lp-seg" id="fontSeg">
+                  <button type="button" data-font="serif">衬线</button>
+                  <button type="button" data-font="times">Times</button>
+                  <button type="button" data-font="sans">无衬线</button>
+                </div>
+              </div>
+              <div class="lp-row">
+                <span class="lp-label">字号 <strong id="fontSizeVal">16px</strong></span>
+                <input id="fontSizeRange" type="range" min="14" max="20" step="1" value="16">
+              </div>
+              <div class="lp-row">
+                <span class="lp-label">行距 <strong id="lineHeightVal">1.72</strong></span>
+                <input id="lineHeightRange" type="range" min="1.45" max="2.05" step="0.05" value="1.72">
+              </div>
+              <div class="lp-row">
+                <span class="lp-label">栏式</span>
+                <div class="lp-seg" id="colSeg">
+                  <button type="button" data-col="single">单栏</button>
+                  <button type="button" data-col="double">双栏</button>
+                </div>
+              </div>
+              <div class="lp-row lp-check-row">
+                <label class="lp-check">
+                  <input id="revToggle" type="checkbox" checked>
+                  <span>显示修订标记 (<code>\rev</code>)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <button id="compileBtn" class="tool-btn primary" type="button" title="运行 latexmk 编译 PDF">
+            <span id="compileBtnLabel">编译 PDF</span>
+          </button>
+          <button id="themeBtn" class="icon-btn" type="button" title="切换深浅色主题">☾</button>
+        </div>
+      </header>
+
+      <!-- Top Horizontal Section Navigation Bar -->
+      <nav id="sectionNav" class="section-nav" aria-label="论文章节导航">
+        <div id="sectionNavPills" class="section-nav-pills"></div>
+        <div id="paperStatsBar" class="paper-stats-bar"></div>
+      </nav>
+      <div id="figJumpPopover" class="fig-jump-popover" hidden></div>
+
+      <!-- Mode 1: Academic Web Reader -->
+      <main id="readView" class="read-view">
+        <article id="paperCanvas" class="paper-canvas" data-font="serif" data-col="single">
+          <div class="canvas-empty">正在加载论文…</div>
+        </article>
+      </main>
+
+      <!-- Mode 2: Split-Screen LaTeX Editor + Live Web Preview -->
+      <section id="splitView" class="split-view" hidden>
+        <div class="split-editor-pane">
+          <div class="editor-toolbar">
+            <div class="ed-tb-left">
+              <span id="editorFilePath" class="ed-path">main.tex</span>
+              <span id="editorDirtyBadge" class="ed-dirty" hidden>未保存</span>
+            </div>
+            <div class="ed-tb-right">
+              <button id="editorSaveBtn" class="tool-btn primary" type="button">保存 (Ctrl+S)</button>
+            </div>
+          </div>
+          <textarea id="fullTexEditor" class="tex-textarea" spellcheck="false" aria-label="LaTeX 源码编辑器"></textarea>
+        </div>
+        <div class="split-preview-pane" id="splitPreviewPane">
+          <article id="splitPreviewCanvas" class="paper-canvas preview-compact" data-font="serif" data-col="single"></article>
+        </div>
+      </section>
+
+      <!-- Mode 3: Compiled PDF Viewer -->
+      <section id="pdfView" class="pdf-view" hidden>
+        <div class="pdf-toolbar">
+          <span id="pdfNameLabel" class="pdf-name">main.pdf</span>
+          <div class="pdf-actions">
+            <a id="pdfOpenNewTab" class="tool-btn" href="#" target="_blank" rel="noopener">新标签页打开</a>
+            <button id="pdfRecompileBtn" class="tool-btn primary" type="button">重新编译</button>
+          </div>
+        </div>
+        <div id="pdfFrameWrap" class="pdf-frame-wrap">
+          <div class="canvas-empty">暂无已编译 PDF，点击右上角「编译 PDF」生成。</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Section / Paragraph Edit Modal -->
+  <div id="sectionModal" class="modal-backdrop" hidden>
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h3 id="secModalTitle">编辑章节</h3>
+          <div id="secModalMeta" class="modal-sub"></div>
+        </div>
+        <button id="secModalClose" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <textarea id="secModalTextarea" class="tex-textarea modal-tex" spellcheck="false"></textarea>
+      </div>
+      <div class="modal-foot">
+        <span class="modal-hint">保存前自动备份旧版 main.tex · Ctrl+S / Cmd+S</span>
+        <div class="modal-btns">
+          <button id="secModalCancel" class="tool-btn" type="button">取消</button>
+          <button id="secModalSave" class="tool-btn primary" type="button">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Figure Layout & Caption Modal -->
+  <div id="figModal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="figModalTitle">图片排版与图注</h3>
+          <div id="figModalPath" class="modal-sub"></div>
+        </div>
+        <button id="figModalClose" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="modal-body fig-modal-body">
+        <div class="fm-field">
+          <label>宽度（<code>\includegraphics[width=...]</code>）：<strong id="figWidthVal">100%</strong></label>
+          <input id="figWidthRange" type="range" min="35" max="100" step="5" value="100">
+        </div>
+        <div class="fm-field">
+          <label>浮动位置</label>
+          <select id="figPlacementSelect">
+            <option value="!t">[!t] 顶部优先</option>
+            <option value="t">[t] 页面顶部</option>
+            <option value="htbp">[htbp] 自动排版</option>
+            <option value="!b">[!b] 页面底部</option>
+            <option value="H">[H] 固定位置</option>
+          </select>
+        </div>
+        <div class="fm-field">
+          <label>图注（<code>\caption{...}</code>）</label>
+          <textarea id="figCaptionInput" class="tex-textarea fig-cap-ta" rows="5" spellcheck="false"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <span class="modal-hint">直接写回 main.tex 并刷新预览</span>
+        <div class="modal-btns">
+          <button id="figModalCancel" class="tool-btn" type="button">取消</button>
+          <button id="figModalSave" class="tool-btn primary" type="button">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reviewer Detail Modal -->
+  <div id="reviewModal" class="modal-backdrop" hidden>
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h3 id="revModalTitle">审稿意见</h3>
+          <div id="revModalMeta" class="modal-sub"></div>
+        </div>
+        <button id="revModalClose" class="icon-btn" type="button">✕</button>
+      </div>
+      <div id="revModalBody" class="modal-body rev-detail-body"></div>
+      <div class="modal-foot">
+        <div class="rev-foot-left">
+          <span id="revModalFootNote" class="modal-hint"></span>
+          <button id="revSelectTodoBtn" class="rev-mini-link" type="button">全选待处理</button>
+          <button id="revClearSelBtn" class="rev-mini-link" type="button" hidden>清空</button>
+        </div>
+        <div class="modal-btns">
+          <a id="revModalPdfBtn" class="tool-btn" href="#" target="_blank" rel="noopener" hidden>审稿 PDF</a>
+          <button id="revDispatchSelectedBtn" class="tool-btn primary" type="button" disabled>派发所选 (0)</button>
+          <button id="revModalOk" class="tool-btn" type="button">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search & Number Consistency Modal -->
+  <div id="searchModal" class="modal-backdrop" hidden>
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h3>全文与数字一致性快查</h3>
+          <div class="modal-sub">跨摘要、正文、表格、图注核对指标与术语</div>
+        </div>
+        <button id="searchModalClose" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="modal-body search-modal-body">
+        <div class="search-input-row">
+          <input id="searchInput" class="search-input" type="search" placeholder="输入关键数字或术语，如 27.54、1.22、5.14…" autocomplete="off">
+          <span id="searchCountBadge" class="search-count">0 处</span>
+        </div>
+        <div id="searchQuickNums" class="search-quick-nums"></div>
+        <div id="searchResults" class="search-results">
+          <div class="review-empty">输入关键词或点击上方高频指标数字。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Backup & Diff Modal -->
+  <div id="diffModal" class="modal-backdrop" hidden>
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h3>历史备份与 Diff</h3>
+          <div id="diffModalMeta" class="modal-sub">自动保留最近 30 次保存快照</div>
+        </div>
+        <button id="diffModalClose" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="modal-body diff-modal-body">
+        <div class="diff-toolbar">
+          <select id="backupSelect" class="ver-select" style="max-width:300px;"></select>
+          <button id="restoreBackupBtn" class="tool-btn danger-btn" type="button">回滚到此版本</button>
+        </div>
+        <pre id="diffViewer" class="diff-viewer">选择一份历史备份查看与当前 main.tex 的差异…</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dispatch Selected Review Items to Agents Modal -->
+  <div id="dispatchModal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="dispatchModalTitle">派发审稿意见</h3>
+          <div id="dispatchModalMeta" class="modal-sub">选择执行 Agent（可多选）</div>
+        </div>
+        <button id="dispatchModalClose" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="modal-body dispatch-modal-body">
+        <div class="dm-label">执行 Agent</div>
+        <div class="dm-agent-grid" id="dispatchAgentGrid">
+          <label class="dm-agent-opt"><input type="checkbox" value="antigravity" checked><span><strong>Antigravity</strong><small>工部 · Gemini</small></span></label>
+          <label class="dm-agent-opt"><input type="checkbox" value="claude"><span><strong>Claude</strong><small>吏部 · Claude Code</small></span></label>
+          <label class="dm-agent-opt"><input type="checkbox" value="codex"><span><strong>Codex</strong><small>兵部 · OpenAI</small></span></label>
+          <label class="dm-agent-opt"><input type="checkbox" value="qwen"><span><strong>Qwen</strong><small>户部 · 本地模型</small></span></label>
+        </div>
+        <div class="dm-label" style="margin-top:4px;">派发内容</div>
+        <textarea id="dispatchPromptInput" class="tex-textarea fig-cap-ta" rows="6"></textarea>
+      </div>
+      <div class="modal-foot">
+        <span class="modal-hint">将投递到工作台对应 Agent 会话</span>
+        <div class="modal-btns">
+          <button id="dispatchModalCancel" class="tool-btn" type="button">取消</button>
+          <button id="dispatchModalSend" class="tool-btn primary" type="button">确认派发</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Figure Lightbox -->
+  <div id="lightbox" class="lightbox" hidden>
+    <button id="lightboxClose" class="lightbox-close" type="button" aria-label="关闭预览">✕</button>
+    <img id="lightboxImg" src="" alt="Figure preview">
+    <div id="lightboxCap" class="lightbox-cap"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="/katex/katex.min.js"></script>
+  <script src="/katex/auto-render.min.js"></script>
+  <script src="/papers.js?v=12"></script>
+</body>
+</html>

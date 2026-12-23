@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#060708" media="(prefers-color-scheme: dark)">
+  <title>日程 · Ming AgentDesk</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/fonts.css?v=1">
+  <link rel="stylesheet" href="/calendar.css?v=7">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('desk_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = t;
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body>
+<div class="cal-app" id="app">
+  <div class="scrim" id="scrim" hidden></div>
+
+  <!-- Left rail: navigation, mini month, calendars, tasks -->
+  <aside class="side" id="side" aria-label="日历导航">
+    <div class="side-head">
+      <a class="back-link" href="/" title="回到对话">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        工作台
+      </a>
+      <span class="side-sep">/</span>
+      <span class="side-brand"><i class="dot"></i>日程</span>
+      <button class="icon-btn mobile-only" id="closeSide" type="button" aria-label="关闭">✕</button>
+    </div>
+    <div class="side-scroll">
+      <button class="new-btn" id="newBtn" type="button">
+        <svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        新建事件
+      </button>
+
+      <section class="mini" id="mini" aria-label="月历"></section>
+
+      <section class="side-sec">
+        <div class="sec-title">我的日历</div>
+        <ul class="cat-list" id="catList"></ul>
+      </section>
+
+      <section class="side-sec">
+        <div class="sec-title">待办 <span class="sec-count" id="taskCount"></span></div>
+        <form class="task-add" id="taskForm" autocomplete="off">
+          <input id="taskInput" type="text" placeholder="添加待办，回车保存" maxlength="200">
+          <input id="taskDue" type="date" title="截止日期">
+        </form>
+        <ul class="task-list" id="taskList"></ul>
+        <button class="link-btn" id="toggleDone" type="button"></button>
+      </section>
+
+      <section class="side-sec">
+        <div class="sec-title">助理</div>
+        <label class="switch-row">
+          <input type="checkbox" id="briefOn">
+          <span>每日简报</span>
+          <input type="time" id="briefTime" value="08:00">
+        </label>
+        <label class="switch-row">
+          <input type="checkbox" id="weeklyOn">
+          <span>周报推送</span>
+          <select id="weeklyDay" class="mini-sel">
+            <option value="0">周日</option><option value="1">周一</option><option value="2">周二</option><option value="3">周三</option>
+            <option value="4">周四</option><option value="5">周五</option><option value="6">周六</option>
+          </select>
+          <input type="time" id="weeklyTime" value="21:00">
+        </label>
+        <div class="code-box">
+          <div class="code-title">暗号 · 任意对话框输入，自动交给本地 Qwen（不耗额度）</div>
+          <div class="code-row"><code>#日程</code><span>明天下午三点组会</span></div>
+          <div class="code-row"><code>#待办</code><span>周三前改完 R2</span></div>
+          <div class="code-row"><code>#周报</code><span>总结本周 + 下周重点</span></div>
+          <p class="hint">只写 <code>#日程</code> = 看未来 7 天。提醒、简报和周报会推送到手机（需在工作台开启通知）。</p>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Main calendar -->
+  <main class="main">
+    <header class="bar">
+      <div class="bar-left">
+        <button class="icon-btn mobile-only" id="menuBtn" type="button" aria-label="菜单">
+          <svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+        <button class="btn" id="todayBtn" type="button">今天</button>
+        <div class="nav-arrows">
+          <button class="icon-btn" id="prevBtn" type="button" aria-label="上一段">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="icon-btn" id="nextBtn" type="button" aria-label="下一段">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <h1 class="range-title" id="rangeTitle"></h1>
+      </div>
+      <div class="bar-right">
+        <div class="seg" id="viewSeg" role="tablist" aria-label="视图"></div>
+        <a class="icon-btn" href="/hub" title="助理中心" aria-label="助理中心"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 8.3l5-.7z"/></svg></a>
+        <a class="icon-btn desktop-only" href="/papers" title="论文库" aria-label="论文库">
+          <svg width="17" height="17" viewBox="0 0 18 18" fill="none"><path d="M4.5 2.5h6l3 3v10h-9z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M7 9h4.5M7 12h4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </a>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="切换主题">☾</button>
+      </div>
+    </header>
+    <div class="view" id="view"></div>
+    <button class="fab mobile-only" id="fab" type="button" aria-label="新建事件">
+      <svg width="22" height="22" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+  </main>
+
+  <!-- Right: My Day -->
+  <aside class="myday" id="myday" aria-label="我的一天"></aside>
+</div>
+
+<!-- Event editor -->
+<div class="modal-wrap" id="evModal" hidden>
+  <form class="modal" id="evForm" autocomplete="off">
+    <div class="modal-head">
+      <input class="ev-title" id="evTitle" placeholder="添加标题" maxlength="200" required>
+      <button class="icon-btn" type="button" data-close aria-label="关闭">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="row">
+        <label class="ico" title="时间">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.4"/><path d="M8 5v3.2l2 1.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </label>
+        <div class="when">
+          <input type="date" id="evDate" required>
+          <input type="time" id="evStart" step="300">
+          <span class="dash">–</span>
+          <input type="date" id="evEndDate" class="end-date">
+          <input type="time" id="evEnd" step="300">
+          <label class="chk"><input type="checkbox" id="evAllDay"> 全天</label>
+        </div>
+      </div>
+      <div class="row">
+        <label class="ico" title="重复">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 7a5 5 0 0 1 9-3M13 9a5 5 0 0 1-9 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M12 1.5V4H9.5M4 14.5V12h2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </label>
+        <select id="evRepeat">
+          <option value="none">不重复</option>
+          <option value="daily">每天</option>
+          <option value="weekdays">每个工作日</option>
+          <option value="weekly">每周</option>
+          <option value="monthly">每月</option>
+        </select>
+        <label class="until-wrap" id="untilWrap">截止 <input type="date" id="evUntil"></label>
+      </div>
+      <div class="row">
+        <label class="ico" title="提醒">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6.5 14h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </label>
+        <select id="evRemind">
+          <option value="">不提醒</option>
+          <option value="0">开始时</option>
+          <option value="5">提前 5 分钟</option>
+          <option value="15">提前 15 分钟</option>
+          <option value="30">提前 30 分钟</option>
+          <option value="60">提前 1 小时</option>
+          <option value="1440">提前 1 天</option>
+        </select>
+      </div>
+      <div class="row">
+        <label class="ico" title="分类">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2.5 8.5V3a.5.5 0 0 1 .5-.5h5.5l5 5-6 6z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="5.5" cy="5.5" r="1" fill="currentColor"/></svg>
+        </label>
+        <div class="cat-pick" id="evCats"></div>
+      </div>
+      <div class="row">
+        <label class="ico" for="evLoc" title="地点">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 14s4.5-4.2 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 9.8 8 14 8 14z" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="6.5" r="1.6" stroke="currentColor" stroke-width="1.4"/></svg>
+        </label>
+        <input id="evLoc" placeholder="添加地点或会议链接" maxlength="200">
+      </div>
+      <div class="row top">
+        <label class="ico" for="evNotes" title="备注">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M3 8h10M3 12h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </label>
+        <textarea id="evNotes" rows="3" placeholder="备注" maxlength="2000"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <div class="foot-left" id="delWrap"></div>
+      <div class="foot-right">
+        <button class="btn" type="button" data-close>取消</button>
+        <button class="btn primary" type="submit">保存</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script src="/calendar.js?v=4"></script>
+</body>
+</html>

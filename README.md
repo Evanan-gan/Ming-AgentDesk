@@ -31,6 +31,21 @@
 
 ![Ming AgentDesk GPU Monitor](./assets/demo-gpu-monitor.png)
 
+### Academic Paper Studio (`/papers`)
+*LaTeX & `.docx` manuscript reader with KaTeX math, figure/table preview, split-screen source editor, one-click `latexmk` PDF compilation, version backups/Diff, and multi-round **Four-Review** score tracking with batch Agent dispatch.*
+
+![Ming AgentDesk Paper Studio](./assets/demo-papers.jpg)
+
+### Research Calendar & Task Manager (`/calendar`)
+*Unified weekly/monthly/agenda calendar with color-coded research categories, starred tasks, morning/weekly digest reminders, and natural-language `#schedule` / `#todo` agent capture.*
+
+![Ming AgentDesk Calendar](./assets/demo-calendar.jpg)
+
+### Personal Assistant Hub (`/hub`)
+*Central command center aggregating remote read-only experiment scans, GPU node status, automated completion/stall inbox alerts, submission deadlines, and research ledger search.*
+
+![Ming AgentDesk Assistant Hub](./assets/demo-hub.jpg)
+
 ---
 
 ## Why "Ming"? (The Ming Dynasty Inspiration)
@@ -65,6 +80,9 @@ In the **Ming Dynasty (1368–1644)**, imperial governance was organized around 
 - **Clean Progress, Zero Clutter**: Verbose thinking and tool outputs auto-collapse into single-line summaries; a minimal inline thinking indicator with a live elapsed timer keeps you informed even before plan steps appear; live task steps render in a real-time progress bar with zero screen flicker; a subtle translucent footer tracks model, context usage, and quota reset times.
 - **Chat + Native Terminal Dual View**: Move effortlessly between a clean Markdown chat UI and a full-bleed `tmux` terminal (`xterm.js`) with mouse wheel & mobile touch scrolling; interactive CLI menus (like `/model`) open directly in the terminal so they never get stuck.
 - **On-Demand Live GPU Monitor (`GPUs Top`)**: Click the topbar microchip icon to watch real-time GPU utilization, VRAM, temperature, power draw, and per-user running processes across your local machine or multiple Linux/Windows SSH GPU servers. Strictly lifecycle-bound to the modal — **zero background polling when closed**.
+- **Academic Paper Studio (`/papers`)**: Auto-discovers LaTeX and `.docx` manuscripts under `DESK_PAPERS_DIR`; renders full academic web views with offline KaTeX math, auto-converted PDF figures, IEEE booktabs tables, double-click paragraph & figure layout editing, split-screen live preview, `latexmk` PDF compilation, full-text number consistency search (`Ctrl+K`), auto-backup Diff & rollback, and a **Four-Review** score tracker with multi-select checklist dispatch straight to one or more Agents.
+- **Research Calendar & Tasks (`/calendar`)**: Built-in Week / Month / Agenda calendar with research categories, task checklists, push reminders, and CLI/chat integration so Agents can schedule meetings, deadlines, and todos directly.
+- **Personal Assistant Hub (`/hub`)**: Lightweight overview dashboard combining read-only remote experiment cluster scanning (`DESK_HUB_HOSTS`), automated completion/failure/stall alerts in the Assistant Inbox, manuscript submission tracking, literature feed, and searchable experiment ledger.
 - **Presence-Aware Native Web Push**: Built-in pure-Python RFC 8291 (`aes128gcm`) + RFC 8292 (`VAPID ES256`) push notifications for **Desktop Chrome/Edge/Firefox** and **iOS 16.4+ Safari Home Screen PWA** — zero third-party push accounts or KYC required. Automatically suppresses notifications while you are actively viewing the page, and alerts you when away/locked for long tasks, Cabinet Meeting completions, or permission prompts (with optional Bark, WeCom, PushPlus, and Server酱 channels).
 - **Work From Anywhere**: Mobile PWA-ready layout, one-click **English / 中文 (`EN` / `中`)** bilingual UI switch (auto-detects browser locale), voice-friendly symbol & command shortcut bar, universal file upload (picker, clipboard paste, drag & drop up to 100 MB), and auto-categorized, noise-filtered session history.
 - **Apple-Grade Visuals, Self-Hosted Fonts & Fast Transport**: Frosted-glass topbar and floating composer capsule, **100% self-hosted variable fonts** (`Inter`, `JetBrains Mono`, `Source Serif 4` — zero external CDN latency), automatic **Gzip compression** (~70–80% smaller JSON/JS/CSS payloads over mobile/remote links), immutable caching for versioned assets & fonts, and hardened TUI guards (filtering Claude Code auto-compaction summaries, handling Antigravity split-pane sidebars & focus, and dismissing Codex inline autocomplete popups on submit).

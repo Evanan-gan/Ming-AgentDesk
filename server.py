@@ -10,8 +10,22 @@ import subprocess
 import termios
 
 from aiohttp import web, WSMsgType
+import calendar_api
+import hub_api
 from chat import chat, chat_ws, overview, sessions_api, upload_api, TOOLS
 from config import HOST, PORT, PROJECT, ROOT, TMUX_SOCKET, request_host, same_origin
+from papers import (
+    paper_asset_api,
+    paper_backups_api,
+    paper_compile_api,
+    paper_detail_api,
+    paper_docx_media_api,
+    paper_preview_api,
+    paper_restore_api,
+    paper_review_check_api,
+    paper_save_api,
+    papers_list_api,
+)
 from groups import (
     group_detail_api,
     group_dispatch_api,
@@ -40,6 +54,20 @@ FILES = {
     "/chat.js": "chat.js",
     "/desk.css": "desk.css",
     "/fonts.css": "fonts.css",
+    "/papers": "papers.html",
+    "/papers.js": "papers.js",
+    "/papers.css": "papers.css",
+    "/calendar": "calendar.html",
+    "/calendar.js": "calendar.js",
+    "/calendar.css": "calendar.css",
+    "/today-card.js": "today-card.js",
+    "/mobile-menu.js": "mobile-menu.js",
+    "/hub": "hub.html",
+    "/hub.js": "hub.js",
+    "/hub.css": "hub.css",
+    "/katex/katex.min.js": "node_modules/katex/dist/katex.min.js",
+    "/katex/katex.min.css": "node_modules/katex/dist/katex.min.css",
+    "/katex/auto-render.min.js": "node_modules/katex/dist/contrib/auto-render.min.js",
     "/marked.js": "node_modules/marked/lib/marked.umd.js",
     "/purify.js": "node_modules/dompurify/dist/purify.min.js",
     "/fit.js": "node_modules/@xterm/addon-fit/lib/addon-fit.js",
@@ -75,7 +103,7 @@ async def asset(req):
     elif req.path.endswith(".css"):
         headers["Content-Type"] = "text/css; charset=utf-8"
         headers["Cache-Control"] = "public, max-age=31536000, immutable" if has_ver else "no-cache"
-    elif req.path == "/":
+    elif req.path in ("/", "/papers", "/calendar", "/hub"):
         headers["Cache-Control"] = "no-cache"
     file_path = ROOT / FILES[req.path]
     if (
@@ -210,7 +238,7 @@ async def host_guard_middleware(req, handler):
     if not request_host(req):
         raise web.HTTPForbidden(text="Forbidden host")
     resp = await handler(req)
-    if req.path.startswith("/fonts/") and isinstance(resp, web.StreamResponse):
+    if req.path.startswith(("/fonts/", "/katex/fonts/")) and isinstance(resp, web.StreamResponse):
         resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
         return resp
     if (
@@ -231,6 +259,7 @@ app = web.Application(client_max_size=120 * 1024 * 1024, middlewares=[host_guard
 for path in FILES:
     app.router.add_get(path, asset)
 for _font_url, _font_pkg in (
+    ("/katex/fonts", "node_modules/katex/dist/fonts"),
     ("/fonts/inter", "node_modules/@fontsource-variable/inter/files"),
     ("/fonts/jetbrains-mono", "node_modules/@fontsource-variable/jetbrains-mono/files"),
     ("/fonts/source-serif-4", "node_modules/@fontsource-variable/source-serif-4/files"),
@@ -239,6 +268,18 @@ for _font_url, _font_pkg in (
     if _font_dir.is_dir():
         app.router.add_static(_font_url, str(_font_dir))
 app.router.add_get("/api/overview", overview)
+calendar_api.register(app)
+hub_api.register(app)
+app.router.add_get("/api/papers", papers_list_api)
+app.router.add_get("/api/papers/{paper_id}", paper_detail_api)
+app.router.add_get("/api/papers/{paper_id}/asset", paper_asset_api)
+app.router.add_get("/api/papers/{paper_id}/docx-media/{cache_key}/{filename}", paper_docx_media_api)
+app.router.add_get("/api/papers/{paper_id}/backups", paper_backups_api)
+app.router.add_post("/api/papers/{paper_id}/restore", paper_restore_api)
+app.router.add_post("/api/papers/{paper_id}/review-check", paper_review_check_api)
+app.router.add_post("/api/papers/{paper_id}/preview", paper_preview_api)
+app.router.add_post("/api/papers/{paper_id}/save", paper_save_api)
+app.router.add_post("/api/papers/{paper_id}/compile", paper_compile_api)
 app.router.add_get("/api/sessions/{name}", sessions_api)
 app.router.add_post("/api/sessions/{name}", sessions_api)
 app.router.add_post("/api/upload", upload_api)
