@@ -6,9 +6,17 @@
 .notify_config.json
 .vapid_keys.json
 .push_subscriptions.json
+.paper_review_state.json
+.paper_backups/
+.paper_fig_cache/
 groups/
 uploads/
+downloads/
+data/
 *.mobileconfig
+*.key
+*.pem
+*.yaml
 .backup*/
 
 # Dependencies & caches

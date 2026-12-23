@@ -113,6 +113,8 @@ SYSTEM_USER_PREFIXES = (
     "<system-reminder>",
     "<task-notification>",
     "<user-prompt-submit-hook>",
+    "<artifact-content-authored-by-others",
+    "This session is being continued from a previous conversation",
 )
 OPTIONS_BLOCK_RE = re.compile(r"<options>\s*(.*?)\s*</options>\s*$", re.S | re.I)
 OPTION_ITEM_RE = re.compile(r"<option>(.*?)</option>", re.S | re.I)
@@ -744,6 +746,8 @@ def _read_claude_transcript(path):
             except Exception:
                 continue
             t = d.get("type")
+            if d.get("isCompactSummary") or d.get("isMeta") or d.get("isVisibleInTranscriptOnly"):
+                continue
             msg = d.get("message")
             if not isinstance(msg, dict):
                 continue

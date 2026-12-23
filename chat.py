@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 import time
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -563,9 +564,56 @@ def _summarize_tool_title(text):
     return first or "工具输出", n_lines
 
 
+def _char_display_width(ch):
+    if ch == "\t":
+        return 4
+    if unicodedata.combining(ch):
+        return 0
+    return 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+
+
+def _strip_split_sidebar(lines):
+    """Strip Antigravity TUI's optional left conversation-list sidebar ('... │ <chat>') by display column."""
+    if not lines:
+        return lines
+    sample = lines[-36:]
+    col_counts = {}
+    for ln in sample:
+        w = 0
+        for ch in ln:
+            if ch == "│" and w >= 20:
+                col_counts[w] = col_counts.get(w, 0) + 1
+            w += _char_display_width(ch)
+    if not col_counts:
+        return lines
+    best_col, best_cnt = max(col_counts.items(), key=lambda kv: kv[1])
+    if best_cnt < max(6, int(len(sample) * 0.4)):
+        return lines
+    out = []
+    for ln in lines:
+        w = 0
+        cut = None
+        for idx, ch in enumerate(ln):
+            if ch == "│" and abs(w - best_col) <= 1:
+                cut = idx + 1
+                break
+            w += _char_display_width(ch)
+            if w > best_col + 1:
+                break
+        if cut is not None:
+            piece = ln[cut:]
+            out.append(piece[1:] if piece.startswith(" ") else piece)
+        else:
+            out.append(ln)
+    return out
+
+
 def parse_screen(name, text):
     # Normalize non-breaking spaces in prompts while keeping indentation
     lines = text.rstrip().splitlines()
+    if name == "antigravity":
+        lines = _strip_split_sidebar(lines)
+        text = "\n".join(lines)
     prompt_char = {"codex": "›", "qwen": "›", "claude": "❯", "antigravity": ">"}[name]
     end = _find_footer_start(lines, prompt_char)
     footer_lines = lines[end:]
@@ -865,12 +913,14 @@ async def _ensure_submitted(name, target, msg):
     if not needle:
         return
     prompt_ch = {"codex": "›", "qwen": "›", "claude": "❯", "antigravity": ">"}[name]
-    prompt_re = re.compile(r"^\s*" + re.escape(prompt_ch) + r"[\s\u00a0]+(.*)$")
+    prompt_any_re = re.compile(r"^\s*" + re.escape(prompt_ch) + r"(?:[\s\u00a0]+(.*)|\s*)$")
     is_slash = msg.lstrip().startswith("/")
     for delay in (0.25, 0.55):
         await asyncio.sleep(delay)
         probe_rc, probe_scr, _ = await tmux("capture-pane", "-p", "-J", "-S", "-20", "-t", target)
         if probe_rc:
+            return
+        if parse_screen(name, probe_scr).get("busy"):
             return
         if is_slash and re.search(
             r"Select\s+model|Esc\s+to\s+(?:cancel|close|exit)|Enter\s+to\s+(?:select|confirm)|↑.*↓",
@@ -878,21 +928,31 @@ async def _ensure_submitted(name, target, msg):
             re.I,
         ):
             return
-        non_empty = [ln for ln in probe_scr.splitlines() if ln.strip()][-12:]
-        stuck = False
-        for idx, ln in enumerate(non_empty):
-            pm = prompt_re.match(ln)
-            if not pm:
-                continue
-            # Combine prompt line + possible wrapped continuation line right below it
-            combined = pm.group(1)
-            if idx + 1 < len(non_empty) and not re.fullmatch(r"[─━═┄┈\s]+", non_empty[idx + 1]):
-                combined += non_empty[idx + 1]
-            if needle in re.sub(r"\s+", "", combined):
-                stuck = True
+        probe_lines = probe_scr.splitlines()
+        if name == "antigravity":
+            probe_lines = _strip_split_sidebar(probe_lines)
+        non_empty = [ln for ln in probe_lines if ln.strip()][-12:]
+        last_prompt_idx = None
+        last_prompt_text = ""
+        for idx in range(len(non_empty) - 1, -1, -1):
+            pm = prompt_any_re.match(non_empty[idx])
+            if pm:
+                last_prompt_idx = idx
+                last_prompt_text = pm.group(1) or ""
                 break
+        if last_prompt_idx is None:
+            return
+        combined = last_prompt_text
+        if last_prompt_idx + 1 < len(non_empty) and not re.fullmatch(r"[─━═┄┈\s]+", non_empty[last_prompt_idx + 1]):
+            combined += non_empty[last_prompt_idx + 1]
+        stuck = needle in re.sub(r"\s+", "", combined)
         if stuck:
             async with LOCKS[name]:
+                if name in ("codex", "qwen") and not is_slash:
+                    above = non_empty[max(0, last_prompt_idx - 3):last_prompt_idx]
+                    if any(re.match(r"^\s*enter\s+insert\s*[·•]\s*esc\s+close\s*$", ln, re.I) for ln in above):
+                        await tmux("send-keys", "-t", target, "Escape")
+                        await asyncio.sleep(0.12)
                 await tmux("send-keys", "-t", target, "Enter")
         else:
             return
@@ -1127,6 +1187,12 @@ async def chat(req):
                 )
                 if not rc_new:
                     await asyncio.sleep(1.5)
+            # Guard against Antigravity's left sidebar stealing focus from the chat composer
+            if name == "antigravity":
+                p_rc, p_tail, _ = await tmux("capture-pane", "-p", "-S", "-4", "-t", target)
+                if not p_rc and re.search(r"alt\+\]\s*chat", p_tail, re.I):
+                    await tmux("send-keys", "-t", target, "M-]")
+                    await asyncio.sleep(0.12)
             buf = "desk-" + uuid.uuid4().hex
             rc, _, _ = await tmux("load-buffer", "-b", buf, "-", data=msg.encode())
             if not rc:
@@ -1180,7 +1246,11 @@ async def chat_ws(req):
             if rc and not tstat:
                 if last_digest != "__OFFLINE__":
                     last_digest = "__OFFLINE__"
-                    await ws.send_json({"type": "offline", "error": "会话已结束，点击重新连接。"})
+                    try:
+                        if not ws.closed:
+                            await ws.send_json({"type": "offline", "error": "会话已结束，点击重新连接。"})
+                    except (ConnectionResetError, RuntimeError):
+                        break
                 await asyncio.sleep(1.0)
                 continue
             screen_hash = hashlib.blake2b(screen.encode(errors="ignore"), digest_size=10).hexdigest() if not rc else "no"
@@ -1189,7 +1259,11 @@ async def chat_ws(req):
                 last_digest = digest
                 snap = await capture_snapshot(name, limit=limit)
                 if snap is not None:
-                    await ws.send_json({"type": "snapshot", "data": snap})
+                    try:
+                        if not ws.closed:
+                            await ws.send_json({"type": "snapshot", "data": snap})
+                    except (ConnectionResetError, RuntimeError):
+                        break
             await asyncio.sleep(0.32)
 
     task = asyncio.create_task(push_loop())

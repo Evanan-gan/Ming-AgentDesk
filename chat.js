@@ -1529,11 +1529,13 @@ async function sendMessage(text) {
   updateSendState();
 
   // Instant optimistic feedback BEFORE network round-trip so Claude and all agents respond immediately
-  const hadDraft = input.value === text;
+  const hadDraft = input.value.trim() === text.trim();
   if (!isSlash) {
     if (hadDraft) {
       input.value = '';
+      drafts.delete(current);
       autoResizeInput();
+      updateSendState();
     }
     const baseMsgs = latest?.messages || [];
     const baseLastAssistant = [...baseMsgs].reverse().find(m => m.role === 'assistant')?.text || '';
@@ -1562,7 +1564,9 @@ async function sendMessage(text) {
       if (isSlash) {
         if (hadDraft) {
           input.value = '';
+          drafts.delete(current);
           autoResizeInput();
+          updateSendState();
         }
         showToast('已发送命令', 1500);
       } else if (pendingTurn) {
@@ -2499,7 +2503,9 @@ async function sendGroupMessage(text) {
   const hadDraft = input.value.trim() === text.trim();
   if (hadDraft) {
     input.value = '';
+    drafts.delete('group:' + currentGroupId);
     autoResizeInput();
+    updateSendState();
   }
   try {
     const res = await apiJson(`/api/groups/${currentGroupId}/send`, {
