@@ -1,7 +1,7 @@
 {
   "name": "ming-agentdesk",
-  "version": "1.0.0",
-  "description": "Ming AgentDesk — Multi-Agent Collaboration & Cabinet Meeting Workspace for Codex, Claude Code, Antigravity, and local LLMs.",
+  "version": "2.0.0",
+  "description": "Ming AgentDesk — Open-Source End-to-End Research Collaboration Workspace (Cabinet Meetings, Solo Agents, Paper Studio, Assistant Hub & Calendar).",
   "private": true,
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.5",

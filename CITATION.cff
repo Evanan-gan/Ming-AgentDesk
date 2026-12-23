@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-title: "Ming AgentDesk: A Lightweight Multi-Agent Collaboration & Cabinet Meeting Workspace"
+title: "Ming AgentDesk: An Open-Source End-to-End Research Collaboration Workspace"
 message: "If you use Ming AgentDesk in your research workflow, derivatives, or technical write-ups, please cite it using the metadata below."
 type: software
 authors:
@@ -7,8 +7,8 @@ authors:
 repository-code: "https://github.com/Evanan-gan/Ming-AgentDesk"
 url: "https://github.com/Evanan-gan/Ming-AgentDesk"
 license: MIT
-version: "0.1.0"
-date-released: "2026-12-06"
+version: "2.0.0"
+date-released: "2026-12-23"
 keywords:
   - multi-agent
   - ai-agents
